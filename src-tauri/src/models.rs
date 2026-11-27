@@ -1,0 +1,121 @@
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DatabaseKind {
+    Mysql,
+    Postgres,
+    Mongodb,
+    Redis,
+}
+
+impl DatabaseKind {
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Mysql => "mysql",
+            Self::Postgres => "postgres",
+            Self::Mongodb => "mongodb",
+            Self::Redis => "redis",
+        }
+    }
+    pub fn default_port(self) -> u16 {
+        match self {
+            Self::Mysql => 3306,
+            Self::Postgres => 5432,
+            Self::Mongodb => 27017,
+            Self::Redis => 6379,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionInfo {
+    pub id: String,
+    pub kind: DatabaseKind,
+    pub version: String,
+    pub channel: String,
+    pub size: u64,
+    pub url: String,
+    pub mirrors: Vec<String>,
+    pub sha256: String,
+    pub installed: bool,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InstanceStatus {
+    Stopped,
+    Installing,
+    Starting,
+    Running,
+    Stopping,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DbInstance {
+    pub id: String,
+    pub name: String,
+    pub kind: DatabaseKind,
+    pub version: String,
+    #[serde(default)]
+    pub runtime_id: String,
+    pub port: u16,
+    pub username: String,
+    pub status: InstanceStatus,
+    pub root: PathBuf,
+    pub pid: Option<u32>,
+    pub created_at: String,
+    pub last_error: Option<String>,
+    pub uptime_seconds: u64,
+    pub memory_bytes: u64,
+    pub started_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadTask {
+    pub id: String,
+    pub version_id: String,
+    pub name: String,
+    pub status: String,
+    pub downloaded: u64,
+    pub total: u64,
+    pub speed: u64,
+    pub source: String,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    pub data_root: PathBuf,
+    pub download_source: String,
+    pub auto_start: bool,
+    pub minimize_to_tray: bool,
+    pub reduced_effects: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateInstanceInput {
+    pub version_id: String,
+    pub name: String,
+    pub port: u16,
+    pub username: String,
+    pub password: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardData {
+    pub instances: Vec<DbInstance>,
+    pub versions: Vec<VersionInfo>,
+    pub downloads: Vec<DownloadTask>,
+    pub settings: AppSettings,
+    pub data_root_bytes: u64,
+}
