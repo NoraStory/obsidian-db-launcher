@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { demoApi, demoListen } from './demo';
-import type { AppSettings, CreateInstanceInput, DashboardData } from '../types';
+import type { AppSettings, BackupInfo, CreateInstanceInput, DashboardData, ImportInstanceInput } from '../types';
 
 export const isDesktop = '__TAURI_INTERNALS__' in window;
 
@@ -20,6 +20,9 @@ export interface LauncherApi {
   changePassword(id: string, oldPassword: string, newPassword: string): Promise<void>;
   logs(id: string): Promise<string>;
   exportDiagnostics(id: string): Promise<boolean>;
+  exportInstance(id: string): Promise<boolean>;
+  chooseBackup(): Promise<BackupInfo | null>;
+  importInstance(input: ImportInstanceInput): Promise<void>;
   saveSettings(settings: AppSettings): Promise<void>;
   chooseDataRoot(): Promise<string | null>;
 }
@@ -39,6 +42,9 @@ const desktopApi: LauncherApi = {
   changePassword: async (id, oldPassword, newPassword) => { await invoke('change_password', { id, oldPassword, newPassword }); },
   logs: (id) => invoke('get_logs', { id }),
   exportDiagnostics: (id) => invoke('export_diagnostics', { id }),
+  exportInstance: (id) => invoke('export_instance', { id }),
+  chooseBackup: () => invoke('choose_backup'),
+  importInstance: async (input) => { await invoke('import_instance', { input }); },
   saveSettings: async (settings) => { await invoke('save_settings', { settings }); },
   chooseDataRoot: () => invoke('choose_data_root'),
 };

@@ -59,6 +59,24 @@ export interface CreateInstanceInput {
   password: string;
 }
 
+export interface BackupInfo {
+  path: string;
+  name: string;
+  kind: DatabaseKind;
+  version: string;
+  runtimeId: string;
+  username: string;
+  exportedAt: string;
+  fileCount: number;
+  totalBytes: number;
+}
+
+export interface ImportInstanceInput {
+  archivePath: string;
+  name: string;
+  port: number;
+  password: string;
+}
 export interface DashboardData {
   instances: DbInstance[];
   versions: VersionInfo[];

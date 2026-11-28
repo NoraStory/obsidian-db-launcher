@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backup;
 mod catalog;
 mod credentials;
 mod diagnostics;
@@ -11,7 +12,7 @@ mod process;
 mod state;
 mod store;
 
-use models::{AppSettings, CreateInstanceInput, DashboardData};
+use models::{AppSettings, CreateInstanceInput, DashboardData, ImportInstanceInput};
 use state::AppState;
 use std::{path::PathBuf, sync::Arc};
 use tauri::{
@@ -145,6 +146,41 @@ fn export_diagnostics(app: AppHandle, state: State<'_, Arc<AppState>>, id: Strin
     };
     diagnostics::export_instance(&state, &id, &destination).map_err(error)?;
     Ok(true)
+}
+#[tauri::command]
+async fn export_instance(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<bool> {
+    let suggested = format!("obsidian-backup-{id}.zip");
+    let Some(destination) = app.dialog().file()
+        .add_filter("Obsidian DB 备份", &["zip"])
+        .set_file_name(suggested)
+        .blocking_save_file()
+        .and_then(|path| path.into_path().ok())
+    else { return Ok(false); };
+    state.inner().clone().export_backup(id, destination).await.map_err(error)?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn choose_backup(app: AppHandle) -> Result<Option<backup::BackupInfo>> {
+    let Some(path) = app.dialog().file()
+        .add_filter("Obsidian DB 备份", &["zip"])
+        .blocking_pick_file()
+        .and_then(|path| path.into_path().ok())
+    else { return Ok(None); };
+    backup::inspect(&path).map(Some).map_err(error)
+}
+
+#[tauri::command]
+async fn import_instance(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    input: ImportInstanceInput,
+) -> Result<()> {
+    state.inner().clone().import_backup(app, input).await.map_err(error)
 }
 #[tauri::command]
 fn save_settings(state: State<'_, Arc<AppState>>, settings: AppSettings) -> Result<()> {
@@ -287,6 +323,9 @@ fn main() {
             get_logs,
             uninstall_runtime,
             export_diagnostics,
+            export_instance,
+            choose_backup,
+            import_instance,
             save_settings,
             choose_data_root
         ])

@@ -42,6 +42,9 @@ export const demoApi: LauncherApi = {
   changePassword: async () => { await delay(); },
   logs: async (id) => { const item = instances.find((v) => v.id === id); return `[2026-11-28T09:42:12] [Obsidian] 实例 ${item?.name ?? id} 运行正常\n[2026-11-28T09:42:12] [Server] ready for connections\n[2026-11-28T09:42:12] [Network] listening on 127.0.0.1:${item?.port}`; },
   exportDiagnostics: async () => true,
+  exportInstance: async () => { await delay(); return true; },
+  chooseBackup: async () => ({ path: 'D:\\Backups\\obsidian-backup.zip', name: '内容服务', kind: 'mongodb', version: '8.0.4', runtimeId: 'mongodb-8.0.4', username: 'root', exportedAt: new Date().toISOString(), fileCount: 128, totalBytes: 82_400_000 }),
+  importInstance: async (input) => { await delay(); const info = versions.find((item) => item.id === 'mongodb-8.0.4')!; instances.push({ id: `demo-import-${Date.now()}`, name: input.name, kind: info.kind, version: info.version, port: input.port || 27018, username: 'root', status: 'stopped', root: `${settings.dataRoot}\\instances\\imported`, createdAt: new Date().toISOString(), uptimeSeconds: 0, memoryBytes: 0 }); notify(); },
   saveSettings: async (next) => { settings = structuredClone(next); notify(); },
   chooseDataRoot: async () => null,
 };

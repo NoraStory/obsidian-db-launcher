@@ -110,6 +110,14 @@ pub struct CreateInstanceInput {
     pub password: String,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportInstanceInput {
+    pub archive_path: PathBuf,
+    pub name: String,
+    pub port: u16,
+    pub password: String,
+}
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardData {
