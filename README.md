@@ -1,75 +1,150 @@
-# Obsidian DB · 本地数据库工作台
+<div align="center">
 
-Windows 优先的便携数据库启动器。数据库运行时、数据目录、日志和缓存集中存放在用户选择的数据根目录，不注册数据库系统服务，也不依赖 Docker Desktop 或 WSL。
+# Obsidian DB
 
-## 已实现
+**Windows 本地数据库工作台**
 
-- Tauri 2 + Rust + React + TypeScript，本地资源、最小化 CSP、单实例和系统托盘。
-- MySQL 8.4.0、PostgreSQL 17.2、MongoDB 8.0.4 官方便携包，以及 Redis 7.4.11 Windows x64 MSYS2 社区移植包清单，包含文件大小和 SHA-256。
-- 下载进度、暂停/恢复、Range 续传、取消、SHA-256 校验、安全 ZIP 解包、暂存发布和损坏文件隔离。
-- 实例创建、独立端口、初始化、启停、健康检查、修改密码、修改端口失败回滚和删除。
-- 启动器重启后通过 PID 与可执行文件路径恢复进程身份；日志滚动、末尾读取与脱敏诊断 ZIP 导出。
-- 无实例引用时可卸载共享运行时；关闭窗口默认进入托盘，退出前列出仍在运行的实例。
-- MySQL 初始化后设置 root 密码；PostgreSQL 使用 SCRAM-SHA-256；MongoDB 创建管理员后启用认证。
-- Redis 7.4.11 直接运行 Windows 原生 `redis-server.exe`，由启动器管理进程，不注册系统服务，不依赖 WSL。
-- 密码存入 Windows 凭据保管库，不写入 SQLite，不出现在启动参数和启动器日志中。
-- 实例操作互斥、固定端口、Windows 排除端口检测、IPv4/IPv6 占用检查、Job Object 进程树约束。
-- 黑曜控制台界面、键盘可操作弹层、响应式布局和减少动态效果模式。
+在 Windows 上运行 MySQL、PostgreSQL、MongoDB 和 Redis。<br>
+不依赖 Docker Desktop，也不需要 WSL。
 
-## 开发
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0f766e?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-a3a3a3?style=flat-square)](LICENSE)
 
-要求：Windows 10 2004+/Windows 11 x64、Rust 1.85+、Node.js 22+、Microsoft WebView2。所有数据库均使用 Windows 原生运行时。
+[功能](#功能) · [使用](#使用) · [本地开发](#本地开发) · [Releases](../../releases)
+
+<br>
+
+<img src="docs/screenshots/dashboard.png" alt="Obsidian DB 工作台" width="100%">
+
+</div>
+
+## 关于这个项目
+
+Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在同一个数据根目录中。数据库由启动器直接管理，不注册 Windows 系统服务；关闭窗口后，实例可以继续运行。
+
+它适合本地开发、接口调试和学习数据库。每个实例有独立的目录、端口和凭据，删除实例不会碰其他项目的数据。
+
+## 功能
+
+| 模块 | 已实现 |
+| --- | --- |
+| 数据库 | MySQL、PostgreSQL、MongoDB，以及 Windows 原生 Redis |
+| 运行时 | 按需下载、多版本共存、断点续传、SHA-256 校验 |
+| 实例 | 创建、启动、停止、修改端口、修改密码、删除 |
+| 运行状态 | 健康检查、日志查看、进程恢复、系统托盘 |
+| 数据管理 | 独立实例目录、共享运行时、诊断日志导出 |
+| 界面 | 深色玻璃界面、键盘操作、减少动态效果模式 |
+
+### 下载与运行
+
+- 支持暂停、恢复和取消下载；中断后通过 HTTP Range 继续传输。
+- 下载包先校验再发布，损坏文件会隔离为 `.invalid-*`，不会进入正式运行时目录。
+- 重启启动器后，通过 PID 和可执行文件路径识别仍在运行的实例。
+- Redis 直接运行 `redis-server.exe`，不是 WSL 套壳。
+
+### 本地优先
+
+- 数据库默认只监听 `127.0.0.1`，不开放局域网访问。
+- 密码存入 Windows 凭据保管库，不写入启动器的 SQLite 数据库，也不放进启动参数和日志。
+- PostgreSQL 使用 SCRAM-SHA-256；MongoDB 创建管理员后启用认证。
+- 使用 Windows Job Object 约束进程树，避免退出启动器后留下孤立进程。
+
+## 界面
+
+<table>
+  <tr>
+    <td width="58%"><img src="docs/screenshots/catalog.png" alt="数据库目录与运行时管理"></td>
+    <td width="42%"><img src="docs/screenshots/new-instance.png" alt="创建数据库实例"></td>
+  </tr>
+  <tr>
+    <td align="center">数据库目录与运行时管理</td>
+    <td align="center">创建实例</td>
+  </tr>
+</table>
+
+## 使用
+
+### 环境要求
+
+- Windows 10 2004 或更高版本 / Windows 11，x64
+- Microsoft Edge WebView2 运行时
+- 足够的磁盘空间，用于存放数据库安装包和实例数据
+
+### 创建第一个实例
+
+1. 打开「设置」，选择数据根目录。默认位置为 `%LOCALAPPDATA%\ObsidianDB\Data`。
+2. 在「数据库目录」中下载需要的运行时。
+3. 点击「新建实例」，选择数据库版本，设置名称、端口和密码。
+4. 启动实例后，使用页面显示的地址和端口连接。
+
+已有实例后不能直接切换数据根目录，以免旧实例路径失效。关闭主窗口默认进入系统托盘；需要停止全部实例时，请从托盘菜单退出。
+
+## 数据目录
+
+```text
+DBLauncherData/
+├─ runtimes/                  # 可复用的数据库运行时
+│  └─ <database>-<version>/
+├─ instances/                 # 相互隔离的数据库实例
+│  └─ <instance-id>/
+│     ├─ data/
+│     ├─ config/
+│     ├─ logs/
+│     └─ tmp/
+├─ downloads/                 # 安装包缓存与续传文件
+└─ metadata/
+   └─ launcher.db             # 实例元数据，不保存明文密码
+```
+
+WebView2、Windows 凭据保管库和 NSIS 安装器仍会使用系统目录；本项目不承诺绝对零系统写入。
+
+## 本地开发
+
+需要 Node.js 22+、Rust 1.85+ 和 Microsoft WebView2。依赖安装在项目目录内，Cargo 缓存也放在本地。
 
 ```powershell
-npm install --cache .cache/npm
+npm ci --cache .cache/npm
 npm run dev
-npm run build
+
 $env:CARGO_HOME="$PWD/.cache/cargo"
 $env:CARGO_TARGET_DIR="$PWD/src-tauri/target"
-cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri dev
+```
+
+单独构建前端或 Windows 安装包：
+
+```powershell
+npm run build
+
+$env:CARGO_HOME="$PWD/.cache/cargo"
+$env:CARGO_TARGET_DIR="$PWD/src-tauri/target"
 npm run tauri build
 ```
 
-默认数据目录为 `%LOCALAPPDATA%\ObsidianDB\Data`。首次使用前在“设置”中选择目标磁盘；已有实例后不能直接切换根目录，以免形成悬空路径。
+NSIS 安装包输出到 `src-tauri/target/release/bundle/nsis/`。
 
-
-## 验证
+## 检查与测试
 
 ```powershell
 npm test
 npm run build
+
 $env:CARGO_HOME="$PWD/.cache/cargo"
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 ```
 
-真实数据库测试位于 `src-tauri/src/state.rs`，默认忽略。它们需要已下载的官方运行时和 `OBSIDIAN_E2E_ROOT`、`OBSIDIAN_E2E_PASSWORD`、`OBSIDIAN_E2E_NEW_PASSWORD` 环境变量，只能使用专用测试根目录。当前已实测 MySQL 8.4.0、PostgreSQL 17.2、MongoDB 8.0.4 的初始化、认证、改密、旧密码失效、端口切换及 MySQL 双实例冲突回滚。
+真实数据库测试位于 `src-tauri/src/state.rs`，默认忽略。运行这些测试前，需要准备已下载的运行时，并设置 `OBSIDIAN_E2E_ROOT`、`OBSIDIAN_E2E_PASSWORD`、`OBSIDIAN_E2E_NEW_PASSWORD`。请只使用专用测试目录。
 
-Windows 原生数据库的“自动选择”目前使用已核验发布源，并不伪装执行镜像测速；当前未启用第三方镜像。暂停下载会保留 `.part`，恢复时发送 Range 请求；缓存或下载文件校验失败会隔离为独立 `.invalid-*` 文件，不发布到正式运行时。
-## 目录
+## 当前边界
 
-```text
-DBLauncherData/
-  runtimes/<database>-<version>/
-  instances/<instance-id>/{data,config,logs,tmp}/
-  downloads/
-  metadata/launcher.db
-```
+首个版本不包含 SQL 查询台、跨大版本原地升级、备份迁移和局域网访问。公开分发前仍需配置代码签名和签名更新服务；仓库不包含任何私有签名密钥。
 
-## 安全与边界
+## 技术栈
 
-- 仅绑定 `127.0.0.1`；不会开放局域网访问。
-- 官方 ZIP 的 SHA-256 是固定版本清单的可信基准。未核验镜像不会被偷偷启用。
-- Redis 使用固定 SHA-256 校验的 Windows 社区移植包；其他数据库使用官方发布包。
-- WebView2、NSIS、Windows 凭据保管库仍会使用系统目录，不承诺绝对零系统写入。
-- 数据库自身可能在自己的配置或数据文件中保存认证信息；启动器不在 SQLite 或日志中保存明文密码。
-- 首版不提供 SQL 查询台、跨大版本原地升级、备份迁移和局域网暴露。
+Tauri 2 · Rust · React 19 · TypeScript · SQLite · Motion
 
-## 发布
+## 许可证
 
-`npm run tauri build` 生成 NSIS 安装包。公开分发前必须配置代码签名、签名更新服务器与签名版本清单；当前仓库不包含私有签名密钥，也不伪造自动更新配置。
-
-## 开源许可证
-
-本项目基于 [MIT License](LICENSE) 开源。数据库运行时归各自发布方所有，并适用其各自的许可条款；Redis 的 Windows x64 MSYS2 包属于社区移植版本。
+基于 [MIT License](LICENSE) 开源。数据库运行时归各自发布方所有，并适用各自的许可条款。Redis 的 Windows x64 MSYS2 包为社区移植版本，其余数据库使用官方 Windows 发布包。
