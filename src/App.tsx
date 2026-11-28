@@ -32,16 +32,18 @@ export default function App() {
   const selected = data.instances.find((item) => item.id === selectedId);
   const running = data.instances.filter((item) => item.status === 'running').length;
   return <div className={`app-shell ${data.settings.reducedEffects ? 'reduced-effects' : ''}`}>
-    <div className="ambient ambient-one" /><div className="ambient ambient-two" /><div className="noise" />
+    <div className="backdrop-scene" aria-hidden="true"><span className="scene-arch arch-one" /><span className="scene-arch arch-two" /><span className="light-shaft shaft-one" /><span className="light-shaft shaft-two" /></div><div className="ambient ambient-one" /><div className="ambient ambient-two" /><div className="ambient ambient-three" /><div className="noise" />
     <Sidebar page={page} onPage={setPage} onCreate={() => openCreate()} running={running} />
     <main className="main-shell">
       <header className="topbar"><div className="breadcrumb"><span>本地工作区</span><i>/</i><strong>{titles[page]}</strong></div><div className="topbar-actions"><button className="quick-search" onClick={() => { setPage('catalog'); setTimeout(() => window.dispatchEvent(new Event('obsidian:focus-search')), 0); }}><MagnifyingGlass size={16} weight="light" /><span>快速查找</span><kbd>Ctrl K</kbd></button><span className="topbar-divider" /><button className="icon-button notification-button" aria-label="查看下载任务" onClick={() => setPage('downloads')}><Bell size={18} weight="light" />{data.downloads.length > 0 && <i />}</button><button className="header-create" onClick={() => openCreate()}><Plus size={16} />新建实例</button></div></header>
-      <div className="page-scroll">{loading ? <div className="loading-state"><span className="brand-mark large"><i /><i /><i /></span><p>正在连接本地引擎…</p></div> : <>
-        {page === 'overview' && <Dashboard instances={data.instances} dataRoot={data.settings.dataRoot} bytes={data.dataRootBytes} onCreate={() => openCreate()} onStart={(id) => action(() => api.start(id), '实例启动命令已提交')} onStop={(id) => action(() => api.stop(id), '实例停止命令已提交')} onSelect={setSelectedId} onCatalog={() => setPage('catalog')} />}
-        {page === 'catalog' && <Catalog versions={data.versions} onInstall={(id) => action(() => api.install(id), '下载任务已开始')} onCreate={openCreate} onUninstall={(id) => action(() => api.uninstallRuntime(id), '共享运行时已卸载')} />}
-        {page === 'downloads' && <Downloads tasks={data.downloads} onCancel={(id) => action(() => api.cancelDownload(id), '下载已取消')} onPause={(id) => action(() => api.pauseDownload(id), '下载已暂停，可稍后继续')} onResume={(id) => action(() => api.resumeDownload(id), '已从断点继续下载')} />}
-        {page === 'settings' && <Settings settings={data.settings} onSave={async (settings: AppSettings) => action(() => api.saveSettings(settings), '设置已保存')} />}
-      </>}</div>
+      <div className="page-scroll">{loading ? <div className="loading-state"><span className="brand-mark large"><i /><i /><i /></span><p>正在连接本地引擎…</p></div> : <AnimatePresence mode="wait" initial={false}>
+        <motion.div className="page-transition" key={page} initial={{ opacity: 0, y: 10, scale: .996 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -5, scale: .998, transition: { duration: .14, ease: 'easeOut' } }} transition={{ duration: .38, ease: [.22, 1, .36, 1] }}>
+          {page === 'overview' && <Dashboard instances={data.instances} dataRoot={data.settings.dataRoot} bytes={data.dataRootBytes} onCreate={() => openCreate()} onStart={(id) => action(() => api.start(id), '实例启动命令已提交')} onStop={(id) => action(() => api.stop(id), '实例停止命令已提交')} onSelect={setSelectedId} onCatalog={() => setPage('catalog')} />}
+          {page === 'catalog' && <Catalog versions={data.versions} onInstall={(id) => action(() => api.install(id), '下载任务已开始')} onCreate={openCreate} onUninstall={(id) => action(() => api.uninstallRuntime(id), '共享运行时已卸载')} />}
+          {page === 'downloads' && <Downloads tasks={data.downloads} onCancel={(id) => action(() => api.cancelDownload(id), '下载已取消')} onPause={(id) => action(() => api.pauseDownload(id), '下载已暂停，可稍后继续')} onResume={(id) => action(() => api.resumeDownload(id), '已从断点继续下载')} />}
+          {page === 'settings' && <Settings settings={data.settings} onSave={async (settings: AppSettings) => action(() => api.saveSettings(settings), '设置已保存')} />}
+        </motion.div>
+      </AnimatePresence>}</div>
       <footer className="statusbar"><div><span className="online-dot" /><span>本地引擎已连接</span><i /> <span>{running} 个服务运行中</span></div><div><span>127.0.0.1</span><i /><span>{isDesktop ? 'TAURI / WINDOWS' : 'UI PREVIEW'}</span><Command size={12} /></div></footer>
     </main>
     <CreateDialog open={createOpen} versions={data.versions} instances={data.instances} initialVersion={initialVersion} onOpen={setCreateOpen} onCreate={async (input) => { await api.create(input); await refresh(); setToast({ text: `实例“${input.name}”已创建` }); }} />
