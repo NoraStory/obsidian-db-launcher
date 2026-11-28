@@ -7,7 +7,7 @@ const versions: VersionInfo[] = [
   { id: 'postgres-17.2', kind: 'postgres', version: '17.2', channel: '稳定版本', size: 376_300_000, url: '', mirrors: [], sha256: '', installed: true },
   { id: 'postgres-16.6', kind: 'postgres', version: '16.6', channel: '稳定版本', size: 351_200_000, url: '', mirrors: [], sha256: '', installed: false },
   { id: 'mongodb-8.0.4', kind: 'mongodb', version: '8.0.4', channel: '稳定版本', size: 124_800_000, url: '', mirrors: [], sha256: '', installed: true },
-  { id: 'redis-wsl', kind: 'redis', version: '7.x', channel: 'WSL2 官方源', size: 0, url: '', mirrors: [], sha256: '', installed: false, note: '版本由专属 WSL 发行版软件源提供' },
+  { id: 'redis-7.4.11', kind: 'redis', version: '7.4.11', channel: 'Windows 原生 / MSYS2', size: 11_495_939, url: '', mirrors: [], sha256: '', installed: false, note: '直接运行 redis-server.exe，不依赖 WSL' },
 ];
 
 const instances: DbInstance[] = [

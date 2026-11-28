@@ -34,6 +34,10 @@ pub fn binary(runtime: &Path, name: &str) -> PathBuf {
     runtime.join("bin").join(format!("{name}.exe"))
 }
 
+fn redis_binary(runtime: &Path, name: &str) -> PathBuf {
+    runtime.join(format!("{name}.exe"))
+}
+
 fn base_command(executable: &Path, instance: &DbInstance) -> Command {
     let mut command = Command::new(executable);
     command.current_dir(instance.root.join("tmp"));
@@ -156,7 +160,7 @@ pub async fn initialize(instance: &DbInstance, runtime: &Path, password: &str) -
         DatabaseKind::Mongodb => {
             std::fs::create_dir_all(&data)?;
         }
-        DatabaseKind::Redis => bail!("Redis 使用独立 WSL 初始化流程"),
+        DatabaseKind::Redis => std::fs::create_dir_all(&data)?,
     }
     Ok(())
 }
@@ -180,22 +184,30 @@ pub fn write_config(instance: &DbInstance, _runtime: &Path, bootstrap: bool) -> 
             std::fs::write(instance.root.join("data").join("pg_hba.conf"), "host all all 127.0.0.1/32 scram-sha-256\nhost all all ::1/128 scram-sha-256\n")?;
         }
         DatabaseKind::Mongodb => std::fs::write(config.join("mongod.cfg"), format!("storage:\n  dbPath: \"{}\"\nsystemLog:\n  destination: file\n  path: \"{}\"\n  logAppend: true\nnet:\n  bindIp: 127.0.0.1\n  port: {}\nsecurity:\n  authorization: {}\n", data, logs, instance.port, if bootstrap { "disabled" } else { "enabled" }))?,
-        DatabaseKind::Redis => {}
+        DatabaseKind::Redis => write_redis_config(instance, &crate::credentials::load(&instance.id)?)?,
     }
+    Ok(())
+}
+
+pub fn write_redis_config(instance: &DbInstance, password: &str) -> Result<()> {
+    let config = format!(
+        "bind 127.0.0.1\nprotected-mode yes\nport {}\ndir \"{}\"\ndbfilename \"dump.rdb\"\nlogfile \"\"\nsave 3600 1 300 100 60 10000\nappendonly no\nrequirepass \"{}\"\n",
+        instance.port,
+        normalized(&instance.root.join("data")),
+        redis_literal(password),
+    );
+    std::fs::write(instance.root.join("config").join("redis.conf"), config)?;
     Ok(())
 }
 
 /// 启动器重启后只认同 PID 与预期数据库可执行文件同时匹配的进程。
 /// 这样即使 PID 被系统复用，也不会误操作其他程序。
 pub fn pid_matches(instance: &DbInstance, runtime: &Path, pid: u32) -> bool {
-    if instance.kind == DatabaseKind::Redis {
-        return false;
-    }
     let executable_name = match instance.kind {
         DatabaseKind::Mysql => "mysqld",
         DatabaseKind::Postgres => "postgres",
         DatabaseKind::Mongodb => "mongod",
-        DatabaseKind::Redis => return false,
+        DatabaseKind::Redis => "redis-server",
     };
     let expected = if instance.kind == DatabaseKind::Mysql {
         let Ok(root) = crate::native_path::mysql_compatible_root(
@@ -211,6 +223,8 @@ pub fn pid_matches(instance: &DbInstance, runtime: &Path, pid: u32) -> bool {
             &root.join("runtimes").join(&instance.runtime_id),
             executable_name,
         )
+    } else if instance.kind == DatabaseKind::Redis {
+        redis_binary(runtime, executable_name)
     } else {
         binary(runtime, executable_name)
     };
@@ -269,13 +283,20 @@ pub async fn spawn(
             binary(runtime, "mongod"),
             vec!["--config=mongod.cfg".into()],
         ),
-        DatabaseKind::Redis => bail!("Redis 进程由 WSL 管理"),
+        // MSYS2 版 Redis 无法直接解析 Windows 绝对配置路径，使用配置目录内的相对路径。
+        DatabaseKind::Redis => (
+            redis_binary(runtime, "redis-server"),
+            vec!["redis.conf".into()],
+        ),
     };
     if !executable.is_file() {
         bail!("找不到数据库程序：{}", executable.display());
     }
     let mut command = base_command(&executable, instance);
-    if matches!(instance.kind, DatabaseKind::Mysql | DatabaseKind::Mongodb) {
+    if matches!(
+        instance.kind,
+        DatabaseKind::Mysql | DatabaseKind::Mongodb | DatabaseKind::Redis
+    ) {
         // 避免 Windows 数据库程序无法解析非 ASCII 的配置文件绝对路径。
         if instance.kind == DatabaseKind::Mysql {
             command.current_dir(
@@ -442,7 +463,26 @@ pub async fn health(instance: &DbInstance, runtime: &Path, password: Option<&str
                 .run_command(mongodb::bson::doc! { "ping": 1 })
                 .await?;
         }
-        DatabaseKind::Redis => bail!("Redis 健康检查由 WSL 适配器执行"),
+        DatabaseKind::Redis => {
+            let output = run_checked(
+                &redis_binary(runtime, "redis-cli"),
+                instance,
+                &[
+                    "-h".into(),
+                    "127.0.0.1".into(),
+                    "-p".into(),
+                    instance.port.to_string(),
+                    "--no-auth-warning".into(),
+                    "PING".into(),
+                ],
+                None,
+                Some(("REDISCLI_AUTH", password.unwrap_or(""))),
+            )
+            .await?;
+            if !output.contains("PONG") {
+                bail!("Redis 未通过 PING 健康检查");
+            }
+        }
     }
     Ok(())
 }
@@ -544,7 +584,27 @@ pub async fn change_password(
                 )
                 .await?;
         }
-        DatabaseKind::Redis => bail!("Redis 请使用 ACL 管理密码"),
+        DatabaseKind::Redis => {
+            let command = format!(
+                "CONFIG SET requirepass \"{}\"\n",
+                redis_literal(new_password)
+            );
+            run_checked(
+                &redis_binary(runtime, "redis-cli"),
+                instance,
+                &[
+                    "-h".into(),
+                    "127.0.0.1".into(),
+                    "-p".into(),
+                    instance.port.to_string(),
+                    "--no-auth-warning".into(),
+                ],
+                Some(&command),
+                Some(("REDISCLI_AUTH", old_password)),
+            )
+            .await?;
+            write_redis_config(instance, new_password)?;
+        }
     }
     Ok(())
 }
@@ -648,7 +708,23 @@ pub async fn graceful_stop(instance: &DbInstance, runtime: &Path, password: &str
                 Err(error) => Err(error.into()),
             }
         }
-        DatabaseKind::Redis => Ok(()),
+        DatabaseKind::Redis => run_checked(
+            &redis_binary(runtime, "redis-cli"),
+            instance,
+            &[
+                "-h".into(),
+                "127.0.0.1".into(),
+                "-p".into(),
+                instance.port.to_string(),
+                "--no-auth-warning".into(),
+                "SHUTDOWN".into(),
+                "SAVE".into(),
+            ],
+            None,
+            Some(("REDISCLI_AUTH", password)),
+        )
+        .await
+        .map(|_| ()),
     };
     if let Err(error) = result {
         tracing::warn!("优雅停止失败，将终止进程：{}", redact(&error.to_string()));
@@ -670,6 +746,10 @@ pub fn redact(text: &str) -> String {
 fn normalized(path: &Path) -> String {
     path.display().to_string().replace('\\', "/")
 }
+fn redis_literal(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
 fn sql_literal(value: &str) -> String {
     value.replace('\\', "\\\\").replace('\'', "\\'")
 }

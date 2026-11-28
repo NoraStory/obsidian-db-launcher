@@ -27,6 +27,15 @@ fn version(
 pub fn all(root: &Path) -> Vec<VersionInfo> {
     let mut versions = vec![
         version(
+            "redis-7.4.11",
+            DatabaseKind::Redis,
+            "7.4.11",
+            "Windows 原生 / MSYS2",
+            11495939,
+            "https://github.com/redis-windows/redis-windows/releases/download/7.4.11/Redis-7.4.11-Windows-x64-msys2.zip",
+            "ec629971d76756dd040204297f1a92f43848e7a5f4862d39426beeafcca2a2a9",
+        ),
+        version(
             "mysql-8.4.0",
             DatabaseKind::Mysql,
             "8.4.0 LTS",
@@ -57,19 +66,12 @@ pub fn all(root: &Path) -> Vec<VersionInfo> {
     for item in &mut versions {
         item.installed = runtime_path(root, &item.id).join(".ready").is_file();
     }
-    let redis_ready = root.join("redis-wsl").join(".ready").is_file();
-    versions.push(VersionInfo {
-        id: "redis-wsl".into(),
-        kind: DatabaseKind::Redis,
-        version: "7.x".into(),
-        channel: "WSL2 官方源".into(),
-        size: 0,
-        url: String::new(),
-        mirrors: vec![],
-        sha256: String::new(),
-        installed: redis_ready,
-        note: Some("版本由应用专属 WSL2 发行版的官方软件源提供".into()),
-    });
+    if let Some(redis) = versions
+        .iter_mut()
+        .find(|item| item.kind == DatabaseKind::Redis)
+    {
+        redis.note = Some("Redis Windows 社区移植版，直接运行 redis-server.exe，不依赖 WSL".into());
+    }
     versions
 }
 
@@ -88,6 +90,6 @@ mod tests {
         let root = Path::new("D:\\test");
         let versions = all(root);
         assert_eq!(versions.len(), 4);
-        assert_eq!(versions[0].kind, DatabaseKind::Mysql);
+        assert_eq!(versions[0].kind, DatabaseKind::Redis);
     }
 }

@@ -60,37 +60,6 @@ impl DownloadManager {
         }
     }
 
-    pub fn begin_external(self: &Arc<Self>, version: VersionInfo) -> String {
-        let id = uuid::Uuid::new_v4().to_string();
-        self.tasks.lock().insert(
-            id.clone(),
-            DownloadTask {
-                id: id.clone(),
-                version_id: version.id.clone(),
-                name: format!("{} {}", version.kind.folder(), version.version),
-                status: "downloading".into(),
-                downloaded: 0,
-                total: 0,
-                speed: 0,
-                source: "WSL2 / Ubuntu 官方仓库".into(),
-                error: None,
-            },
-        );
-        id
-    }
-    pub fn finish_external(&self, id: &str, error: Option<String>) {
-        self.update(id, |task| {
-            task.status = if error.is_some() {
-                "failed"
-            } else {
-                "completed"
-            }
-            .into();
-            task.error = error;
-            task.speed = 0;
-        });
-    }
-
     pub async fn install_with_id(
         self: Arc<Self>,
         app: AppHandle,

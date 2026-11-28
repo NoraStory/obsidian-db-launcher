@@ -4,7 +4,6 @@ use crate::{
     ports,
     process::{self, ManagedProcess},
     store::Store,
-    wsl,
 };
 use anyhow::{bail, Context, Result};
 use parking_lot::{Mutex, RwLock};
@@ -143,20 +142,6 @@ impl AppState {
         if version.installed {
             return Ok("已安装".into());
         }
-        if version.kind == DatabaseKind::Redis {
-            let downloads = self.downloads.clone();
-            let root = self.root();
-            let mirror = self.store.lock().settings(&root)?.download_source;
-            let id = downloads.begin_external(version.clone());
-            let state = self.clone();
-            let task_id = id.clone();
-            tauri::async_runtime::spawn(async move {
-                let result = wsl::install(&root, &mirror).await;
-                downloads.finish_external(&task_id, result.as_ref().err().map(|e| e.to_string()));
-                state.notify(&app);
-            });
-            return Ok(id);
-        }
         let id = uuid::Uuid::new_v4().to_string();
         let manager = self.downloads.clone();
         let root = self.root();
@@ -178,9 +163,6 @@ impl AppState {
             bail!("仅暂停、取消或失败的任务可以继续下载");
         }
         let version = catalog::find(&self.root(), &task.version_id).context("版本不存在")?;
-        if version.kind == DatabaseKind::Redis {
-            bail!("Redis 安装请从数据库目录重新开始");
-        }
         if version.installed {
             return Ok(id);
         }
@@ -288,9 +270,7 @@ impl AppState {
         instance.status = InstanceStatus::Running;
         instance.last_error = None;
         instance.started_at = Some(chrono::Utc::now());
-        if instance.kind != DatabaseKind::Redis {
-            instance.pid = self.processes.lock().get(&id).and(instance.pid);
-        }
+        instance.pid = self.processes.lock().get(&id).and(instance.pid);
         self.save(&instance)?;
         self.notify(&app);
         self.monitor(app, id);
@@ -304,10 +284,6 @@ impl AppState {
         runtime: &Path,
         password: &str,
     ) -> Result<()> {
-        if instance.kind == DatabaseKind::Redis {
-            wsl::start(instance, password).await?;
-            return Ok(());
-        }
         let fresh = !instance.root.join("config").join(".initialized").exists();
         process::initialize(instance, runtime, password).await?;
         if instance.kind == DatabaseKind::Mongodb && fresh {
@@ -351,13 +327,6 @@ impl AppState {
                     .unwrap_or(true)
                 {
                     break;
-                }
-                if state
-                    .instance(&id)
-                    .map(|i| i.kind == DatabaseKind::Redis)
-                    .unwrap_or(true)
-                {
-                    continue;
                 }
                 let process = state.processes.lock().get(&id).cloned();
                 let exited = match process {
@@ -406,16 +375,12 @@ impl AppState {
         }
         let instance = self.set_status(&id, InstanceStatus::Stopping, None, &app)?;
         let password = credentials::load(&id).unwrap_or_default();
-        if instance.kind == DatabaseKind::Redis {
-            wsl::stop(&instance, &password).await?;
-        } else {
-            process::graceful_stop(
-                &instance,
-                &catalog::runtime_path(&self.root(), &instance.runtime_id),
-                &password,
-            )
-            .await;
-        }
+        process::graceful_stop(
+            &instance,
+            &catalog::runtime_path(&self.root(), &instance.runtime_id),
+            &password,
+        )
+        .await;
         let process = self.processes.lock().remove(&id);
         if let Some(process) = process {
             let mut process = process.lock().await;
@@ -437,9 +402,6 @@ impl AppState {
         let lock = self.operation(&id);
         let _guard = lock.lock().await;
         let instance = self.instance(&id)?;
-        if instance.kind == DatabaseKind::Redis {
-            let _ = wsl::remove(&instance, &credentials::load(&id).unwrap_or_default()).await;
-        }
         let root = self.root();
         let relative = instance
             .root
@@ -499,11 +461,7 @@ impl AppState {
             bail!("请先启动实例再修改密码");
         }
         let runtime = catalog::runtime_path(&self.root(), &instance.runtime_id);
-        if instance.kind == DatabaseKind::Redis {
-            wsl::change_password(&instance, &old, &new).await?;
-        } else {
-            process::change_password(&instance, &runtime, &old, &new).await?;
-        }
+        process::change_password(&instance, &runtime, &old, &new).await?;
         credentials::save(&id, &new)?;
         self.notify(&app);
         Ok(())
@@ -515,11 +473,7 @@ impl AppState {
 
     pub fn logs(&self, id: &str) -> Result<String> {
         let instance = self.instance(id)?;
-        let path = if instance.kind == DatabaseKind::Redis {
-            instance.root.join("logs").join("launcher.log")
-        } else {
-            instance.root.join("logs").join("server.log")
-        };
+        let path = instance.root.join("logs").join("server.log");
         let launcher = instance.root.join("logs").join("launcher.log");
         let mut text = read_log_tail(&path).unwrap_or_else(|_| "暂无数据库输出".into());
         if let Ok(extra) = read_log_tail(&launcher) {
@@ -538,10 +492,7 @@ impl AppState {
     }
 
     pub fn uninstall_runtime(&self, app: &AppHandle, version_id: String) -> Result<()> {
-        let version = catalog::find(&self.root(), &version_id).context("版本不存在")?;
-        if version.kind == DatabaseKind::Redis {
-            bail!("Redis 请在专用 WSL 设置中清理");
-        }
+        let _version = catalog::find(&self.root(), &version_id).context("版本不存在")?;
         let references: Vec<_> = self
             .store
             .lock()
@@ -594,16 +545,12 @@ impl AppState {
         for id in ids {
             if let Ok(instance) = self.instance(&id) {
                 let password = credentials::load(&id).unwrap_or_default();
-                if instance.kind == DatabaseKind::Redis {
-                    let _ = wsl::stop(&instance, &password).await;
-                } else {
-                    process::graceful_stop(
-                        &instance,
-                        &catalog::runtime_path(&self.root(), &instance.runtime_id),
-                        &password,
-                    )
-                    .await;
-                }
+                process::graceful_stop(
+                    &instance,
+                    &catalog::runtime_path(&self.root(), &instance.runtime_id),
+                    &password,
+                )
+                .await;
                 self.kill_process(&id).await;
                 let _ = self.set_status_no_app(&id);
             }

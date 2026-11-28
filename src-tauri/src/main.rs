@@ -10,7 +10,6 @@ mod ports;
 mod process;
 mod state;
 mod store;
-mod wsl;
 
 use models::{AppSettings, CreateInstanceInput, DashboardData};
 use state::AppState;

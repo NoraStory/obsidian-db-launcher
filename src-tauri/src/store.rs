@@ -7,6 +7,18 @@ pub struct Store {
     connection: Connection,
 }
 
+fn migrate_instance(mut instance: DbInstance) -> DbInstance {
+    if instance.kind == crate::models::DatabaseKind::Redis && instance.runtime_id == "redis-wsl" {
+        instance.runtime_id = "redis-7.4.11".into();
+        instance.version = "7.4.11".into();
+        instance.status = crate::models::InstanceStatus::Stopped;
+        instance.pid = None;
+        instance.started_at = None;
+        instance.last_error = None;
+    }
+    instance
+}
+
 impl Store {
     pub fn open(root: &Path) -> Result<Self> {
         let metadata = root.join("metadata");
@@ -26,7 +38,7 @@ impl Store {
         let mut result = Vec::new();
         for row in rows {
             let instance: DbInstance = serde_json::from_str(&row?)?;
-            result.push(instance);
+            result.push(migrate_instance(instance));
         }
         Ok(result)
     }
@@ -39,7 +51,7 @@ impl Store {
             })
             .optional()?;
         let payload = payload.context("实例不存在")?;
-        Ok(serde_json::from_str(&payload)?)
+        Ok(migrate_instance(serde_json::from_str(&payload)?))
     }
 
     pub fn save_instance(&self, instance: &DbInstance) -> Result<()> {
