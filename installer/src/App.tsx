@@ -173,9 +173,13 @@ export function App() {
                   onChange={(event) => setDir(event.target.value)}
                   spellCheck={false}
                   placeholder="选择安装目录"
+                  title={dir}
                 />
                 <button type="button" onClick={browse}>浏览</button>
               </label>
+              <p className="micro path-preview" title={dir}>
+                将安装到：<code>{dir}</code>
+              </p>
               <p className="micro">建议使用当前用户可写目录；写入 Program Files 需要管理员权限。</p>
 
               <div className="options">

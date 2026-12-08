@@ -376,6 +376,17 @@ button:disabled {
   color: var(--text-3);
 }
 
+.path-preview {
+  margin-top: 10px;
+  color: var(--text-2);
+}
+
+.path-preview code {
+  font: 10.5px/1.5 var(--font-mono);
+  color: var(--text-2);
+  word-break: break-all;
+}
+
 /* 安装目录 */
 .dir-field {
   position: relative;

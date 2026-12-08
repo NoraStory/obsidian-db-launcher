@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
-Write-Host "[1/4] 构建主程序（release，不生成 NSIS）..."
+Write-Host "[1/3] 构建主程序（release，不生成 NSIS）..."
 Push-Location $root
 try {
   npm run tauri -- build --no-bundle
@@ -18,7 +18,7 @@ if (!(Test-Path $payload)) {
   throw "主程序构建失败：找不到 $payload"
 }
 
-Write-Host "[2/4] 构建独立卸载入口..."
+Write-Host "[2/3] 构建独立卸载入口..."
 Push-Location $PSScriptRoot
 try {
   cargo build --release --manifest-path "uninstaller\Cargo.toml"
@@ -26,16 +26,13 @@ try {
   Pop-Location
 }
 
-Write-Host "[3/4] 构建安装器前端..."
+Write-Host "[3/3] 构建安装器（Tauri CLI，嵌入前端资源）..."
 Push-Location $PSScriptRoot
 try {
   if (!(Test-Path "node_modules")) {
     npm install
   }
-  npm run build
-
-  Write-Host "[4/4] 构建安装器可执行文件..."
-  cargo build --release --manifest-path "src-tauri\Cargo.toml"
+  npm run tauri -- build --no-bundle
 } finally {
   Pop-Location
 }
