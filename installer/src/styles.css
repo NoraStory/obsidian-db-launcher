@@ -308,7 +308,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 80px 32px 28px;
+  padding: 72px 36px 28px;
   background: var(--paper);
 }
 
@@ -328,8 +328,8 @@ button:disabled {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 470px;
-  padding: 28px;
+  max-width: 480px;
+  padding: 26px 28px;
   border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--surface);
@@ -393,8 +393,8 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 52px;
-  margin-top: 18px;
+  height: 50px;
+  margin-top: 16px;
   padding: 0 8px 0 16px;
   border-radius: 999px;
 }
@@ -447,15 +447,15 @@ button:disabled {
 .options {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .option-row {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 11px 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-2);
@@ -520,7 +520,7 @@ button:disabled {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 24px;
+  margin-top: 18px;
 }
 
 .btn {

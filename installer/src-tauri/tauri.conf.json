@@ -12,12 +12,12 @@
   "app": {
     "windows": [{
       "title": "Obsidian DB 安装程序",
-      "width": 820,
-      "height": 600,
-      "minWidth": 820,
-      "minHeight": 600,
-      "maxWidth": 820,
-      "maxHeight": 600,
+      "width": 880,
+      "height": 680,
+      "minWidth": 880,
+      "minHeight": 680,
+      "maxWidth": 880,
+      "maxHeight": 680,
       "resizable": false,
       "decorations": false,
       "shadow": true,
