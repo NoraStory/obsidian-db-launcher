@@ -7,9 +7,32 @@ import { Button } from '../ui';
 const DEFAULT_SQL: Record<DatabaseKind, string> = {
   mysql: 'SELECT VERSION();',
   postgres: 'SELECT version();',
+  mariadb: 'SELECT VERSION();',
   redis: 'PING',
   mongodb: '',
+  milvus: '',
+  meilisearch: '',
+  influxdb: '',
 };
+
+const CONSOLE_UNSUPPORTED: DatabaseKind[] = ['mongodb', 'milvus', 'meilisearch', 'influxdb'];
+
+function consoleHint(instance: DbInstance): string {
+  switch (instance.kind) {
+    case 'mongodb':
+      return 'MongoDB 暂不支持命令控制台，请在连接页复制连接串后使用 mongosh 或 Compass。';
+    case 'milvus':
+      return 'Milvus Lite 暂不支持内置查询台，请使用 Attu、pymilvus 或其他 Milvus 客户端。';
+    case 'meilisearch':
+      return 'Meilisearch 通过 REST API 操作，暂不支持内置查询台，可复制连接页的 curl 示例。';
+    case 'influxdb':
+      return 'InfluxDB 3 暂不支持内置查询台，请使用官方客户端或 REST API 工具。';
+    default:
+      break;
+  }
+  if (instance.status !== 'running') return '实例启动后才能执行查询。';
+  return instance.kind === 'redis' ? '输入 Redis 命令，例如 GET key 或 INFO。' : '输入一条 SQL 语句，Ctrl + Enter 执行。';
+}
 
 function readHistory(key: string): string[] {
   try {
@@ -28,12 +51,8 @@ export function ConsoleTab({ instance }: { instance: DbInstance }) {
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
 
-  const unavailable = instance.kind === 'mongodb' || instance.status !== 'running';
-  const hint = useMemo(() => {
-    if (instance.kind === 'mongodb') return 'MongoDB 暂不支持命令控制台，请在连接页复制连接串后使用 mongosh 或 Compass。';
-    if (instance.status !== 'running') return '实例启动后才能执行查询。';
-    return instance.kind === 'redis' ? '输入 Redis 命令，例如 GET key 或 INFO。' : '输入一条 SQL 语句，Ctrl + Enter 执行。';
-  }, [instance.kind, instance.status]);
+  const unavailable = CONSOLE_UNSUPPORTED.includes(instance.kind) || instance.status !== 'running';
+  const hint = useMemo(() => consoleHint(instance), [instance.kind, instance.status]);
 
   async function execute() {
     if (unavailable || running || !sql.trim()) return;
@@ -78,7 +97,7 @@ export function ConsoleTab({ instance }: { instance: DbInstance }) {
           }}
           placeholder={instance.kind === 'redis' ? 'PING' : 'SELECT 1;'}
           spellCheck={false}
-          disabled={instance.kind === 'mongodb'}
+          disabled={CONSOLE_UNSUPPORTED.includes(instance.kind)}
           aria-label="查询输入"
         />
         <Button

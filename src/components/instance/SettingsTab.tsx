@@ -1,6 +1,7 @@
 import { Copy, Key, Network } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { copyText } from '../../lib/format';
+import { PASSWORD_OPTIONAL } from '../../types';
 import type { DbInstance } from '../../types';
 import { Button, Field } from '../ui';
 
@@ -85,37 +86,43 @@ export function SettingsTab({ instance, onPort, onPassword }: Props) {
 
       <section className="detail-section">
         <h3><Key size={15} weight="light" />修改管理员密码</h3>
-        <p>通过数据库客户端安全修改，密码不会出现在进程参数中。仅运行中的实例可以修改。</p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Field label="当前密码">
-            <input
-              className="input"
-              type="password"
-              value={oldPassword}
-              autoComplete="current-password"
-              onChange={(event) => setOldPassword(event.target.value)}
-            />
-          </Field>
-          <Field label="新密码（至少 8 位）">
-            <input
-              className="input"
-              type="password"
-              value={newPassword}
-              autoComplete="new-password"
-              onChange={(event) => setNewPassword(event.target.value)}
-            />
-          </Field>
-          <Button
-            size="sm"
-            variant="primary"
-            style={{ alignSelf: 'flex-end' }}
-            loading={busy === 'password'}
-            disabled={instance.status !== 'running' || newPassword.length < 8 || !oldPassword}
-            onClick={applyPassword}
-          >
-            更新密码
-          </Button>
-        </div>
+        {PASSWORD_OPTIONAL.includes(instance.kind) ? (
+          <p>该数据库没有传统账号密码体系（访问密钥在创建时指定），不支持在线修改。</p>
+        ) : (
+          <>
+            <p>通过数据库客户端安全修改，密码不会出现在进程参数中。仅运行中的实例可以修改。</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Field label="当前密码">
+                <input
+                  className="input"
+                  type="password"
+                  value={oldPassword}
+                  autoComplete="current-password"
+                  onChange={(event) => setOldPassword(event.target.value)}
+                />
+              </Field>
+              <Field label="新密码（至少 8 位）">
+                <input
+                  className="input"
+                  type="password"
+                  value={newPassword}
+                  autoComplete="new-password"
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+              </Field>
+              <Button
+                size="sm"
+                variant="primary"
+                style={{ alignSelf: 'flex-end' }}
+                loading={busy === 'password'}
+                disabled={instance.status !== 'running' || newPassword.length < 8 || !oldPassword}
+                onClick={applyPassword}
+              >
+                更新密码
+              </Button>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="detail-section">

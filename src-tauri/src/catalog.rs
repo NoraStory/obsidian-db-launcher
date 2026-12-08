@@ -62,6 +62,42 @@ pub fn all(root: &Path) -> Vec<VersionInfo> {
             "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.4.zip",
             "65dd03fde4f781e0044e0726f76189f509859db0034da1dffe22a65094144dd9",
         ),
+        version(
+            "milvus-lite-3.2.2",
+            DatabaseKind::Milvus,
+            "3.2.2",
+            "Milvus Lite / 向量",
+            90957082,
+            "https://github.com/NoraStory/obsidian-db-launcher/releases/download/v0.1.0/milvus-lite-3.2.2-win64.zip",
+            "d2be17e50ba6874b197121b25d3716143bedbfe94a6fcf8d1cf0eda8003a069e",
+        ),
+        version(
+            "meilisearch-1.60.0",
+            DatabaseKind::Meilisearch,
+            "1.60.0",
+            "全文搜索",
+            353390592,
+            "https://github.com/meilisearch/meilisearch/releases/download/v1.60.0/meilisearch-windows-amd64.exe",
+            "139af6b8dfc88ebf1ba25858fba33d4f08c8e076a38bb45c33244a74d3d5bdd9",
+        ),
+        version(
+            "influxdb-3.12.3",
+            DatabaseKind::Influxdb,
+            "3.12.3",
+            "时序 / InfluxDB 3 Core",
+            106650828,
+            "https://dl.influxdata.com/influxdb/releases/influxdb3-core-3.12.3-windows_amd64.zip",
+            "878027bbdaeeca5ea76b48bd6231699bb64276a8cb58e921b5bf2c023cd827e8",
+        ),
+        version(
+            "mariadb-11.4.12",
+            DatabaseKind::Mariadb,
+            "11.4.12",
+            "MySQL 兼容 / LTS",
+            94906278,
+            "https://archive.mariadb.org/mariadb-11.4.12/winx64-packages/mariadb-11.4.12-winx64.zip",
+            "4db7f8003d4a64ac8042b771c6d34ed04c7ffae8cf52775275b72f2bd4dd17a9",
+        ),
     ];
     for item in &mut versions {
         item.installed = runtime_path(root, &item.id).join(".ready").is_file();
@@ -71,6 +107,24 @@ pub fn all(root: &Path) -> Vec<VersionInfo> {
         .find(|item| item.kind == DatabaseKind::Redis)
     {
         redis.note = Some("Redis Windows 社区移植版，直接运行 redis-server.exe，不依赖 WSL".into());
+    }
+    if let Some(milvus) = versions
+        .iter_mut()
+        .find(|item| item.kind == DatabaseKind::Milvus)
+    {
+        milvus.note = Some("Milvus Lite 纯 Python 引擎，内置便携 Python 运行时，解压即用".into());
+    }
+    if let Some(meilisearch) = versions
+        .iter_mut()
+        .find(|item| item.kind == DatabaseKind::Meilisearch)
+    {
+        meilisearch.note = Some("官方 Windows 单文件程序，REST API 即开即用".into());
+    }
+    if let Some(influxdb) = versions
+        .iter_mut()
+        .find(|item| item.kind == DatabaseKind::Influxdb)
+    {
+        influxdb.note = Some("InfluxDB 3 Core 时序数据库，官方 Windows 便携包".into());
     }
     versions
 }
@@ -89,7 +143,10 @@ mod tests {
     fn catalog_is_deterministic() {
         let root = Path::new("D:\\test");
         let versions = all(root);
-        assert_eq!(versions.len(), 4);
+        assert_eq!(versions.len(), 8);
         assert_eq!(versions[0].kind, DatabaseKind::Redis);
+        assert!(versions
+            .iter()
+            .any(|item| item.kind == DatabaseKind::Milvus && item.version == "3.2.2"));
     }
 }

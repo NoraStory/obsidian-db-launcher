@@ -29,12 +29,12 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 
 | 模块 | 已实现 |
 | --- | --- |
-| 数据库 | MySQL、PostgreSQL、MongoDB，以及 Windows 原生 Redis |
-| 运行时 | 按需下载、断点续传、SHA-256 校验（每类当前提供一个维护版本） |
+| 数据库 | MySQL、MariaDB、PostgreSQL、MongoDB、Redis，以及向量库 Milvus Lite、搜索引擎 Meilisearch、时序库 InfluxDB 3 Core |
+| 运行时 | 按需下载、断点续传、SHA-256 校验（每类当前提供一个维护版本）；Milvus Lite 使用内置便携 Python 运行时，解压即用 |
 | 实例 | 创建、启动、停止、修改端口、修改密码、删除；搜索、筛选、批量启停与批量删除 |
 | 连接 | URI / JDBC / CLI / 环境变量一键复制；按需查看密码、连接二维码 |
 | 观测 | 实时日志（来源切换、关键字过滤、自动刷新）、通知中心、诊断包导出 |
-| 查询台 | MySQL / PostgreSQL SQL 执行、Redis 命令执行、结果表格与历史记录 |
+| 查询台 | MySQL / MariaDB / PostgreSQL SQL 执行、Redis 命令执行、结果表格与历史记录；Milvus Lite、Meilisearch、InfluxDB 3 请使用官方客户端 |
 | 备份迁移 | 停止后导出、逐文件 SHA-256 校验、恢复为新实例 |
 | 运行状态 | 健康检查、进程恢复、系统托盘、真实内存与磁盘统计 |
 | 界面 | 液态玻璃界面（SVG 边缘折射）、命令面板（Ctrl K）、减少动态效果与减少透明度适配 |
@@ -175,7 +175,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
 ## 当前边界
 
-当前查询台支持 MySQL、PostgreSQL 与 Redis；MongoDB 暂不支持内置命令控制台，请复制连接串在 mongosh 或 Compass 中使用。跨大版本原地升级、局域网访问、代码签名与自动更新仍不在范围内。备份恢复要求使用相同版本的数据库运行时。自制定安装器与主程序均未签名，公开分发前应配置代码签名以避免 SmartScreen 提示。
+当前查询台支持 MySQL、MariaDB、PostgreSQL 与 Redis；Milvus Lite、Meilisearch、InfluxDB 3 暂不支持内置查询台，MongoDB 同样请复制连接串在 mongosh 或 Compass 中使用。InfluxDB 3 Core 以 `--without-auth` 本地模式运行（仅监听 127.0.0.1）。跨大版本原地升级、局域网访问、代码签名与自动更新仍不在范围内。备份恢复要求使用相同版本的数据库运行时。自制定安装器与主程序均未签名，公开分发前应配置代码签名以避免 SmartScreen 提示。
 
 ## 技术栈
 

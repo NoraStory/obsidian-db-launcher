@@ -8,6 +8,10 @@ pub enum DatabaseKind {
     Postgres,
     Mongodb,
     Redis,
+    Milvus,
+    Meilisearch,
+    Influxdb,
+    Mariadb,
 }
 
 impl DatabaseKind {
@@ -17,15 +21,29 @@ impl DatabaseKind {
             Self::Postgres => "postgres",
             Self::Mongodb => "mongodb",
             Self::Redis => "redis",
+            Self::Milvus => "milvus",
+            Self::Meilisearch => "meilisearch",
+            Self::Influxdb => "influxdb",
+            Self::Mariadb => "mariadb",
         }
     }
     pub fn default_port(self) -> u16 {
         match self {
-            Self::Mysql => 3306,
+            Self::Mysql | Self::Mariadb => 3306,
             Self::Postgres => 5432,
             Self::Mongodb => 27017,
             Self::Redis => 6379,
+            Self::Milvus => 19530,
+            Self::Meilisearch => 7700,
+            Self::Influxdb => 8181,
         }
+    }
+    /// 这些数据库没有账号密码概念，或密码仅作为可选的访问密钥。
+    pub fn password_optional(self) -> bool {
+        matches!(
+            self,
+            Self::Milvus | Self::Meilisearch | Self::Influxdb
+        )
     }
 }
 

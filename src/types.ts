@@ -1,4 +1,4 @@
-export type DatabaseKind = 'mysql' | 'postgres' | 'mongodb' | 'redis';
+export type DatabaseKind = 'mysql' | 'postgres' | 'mongodb' | 'redis' | 'milvus' | 'meilisearch' | 'influxdb' | 'mariadb';
 export type InstanceStatus = 'stopped' | 'installing' | 'starting' | 'running' | 'stopping' | 'error';
 export type Page = 'overview' | 'instances' | 'catalog' | 'downloads' | 'settings';
 export type InstanceTab = 'overview' | 'connection' | 'logs' | 'console' | 'settings';
@@ -134,9 +134,16 @@ export interface DashboardData {
   dataRootBytes: number;
 }
 
-export const DB_META: Record<DatabaseKind, { name: string; short: string; defaultPort: number; color: string }> = {
-  mysql: { name: 'MySQL', short: 'MY', defaultPort: 3306, color: '#2f6c8c' },
-  postgres: { name: 'PostgreSQL', short: 'PG', defaultPort: 5432, color: '#3c6b8e' },
-  mongodb: { name: 'MongoDB', short: 'MG', defaultPort: 27017, color: '#3f7a52' },
-  redis: { name: 'Redis', short: 'RD', defaultPort: 6379, color: '#a85a45' },
+export const DB_META: Record<DatabaseKind, { name: string; short: string; defaultPort: number; color: string; category: string }> = {
+  mysql: { name: 'MySQL', short: 'MY', defaultPort: 3306, color: '#2f6c8c', category: '关系型' },
+  postgres: { name: 'PostgreSQL', short: 'PG', defaultPort: 5432, color: '#3c6b8e', category: '关系型' },
+  mariadb: { name: 'MariaDB', short: 'MA', defaultPort: 3306, color: '#4a7a8c', category: '关系型' },
+  mongodb: { name: 'MongoDB', short: 'MG', defaultPort: 27017, color: '#3f7a52', category: '文档' },
+  redis: { name: 'Redis', short: 'RD', defaultPort: 6379, color: '#a85a45', category: '缓存' },
+  milvus: { name: 'Milvus Lite', short: 'MV', defaultPort: 19530, color: '#4668a8', category: '向量' },
+  meilisearch: { name: 'Meilisearch', short: 'MS', defaultPort: 7700, color: '#b0574f', category: '搜索' },
+  influxdb: { name: 'InfluxDB 3', short: 'IF', defaultPort: 8181, color: '#a06a2c', category: '时序' },
 };
+
+/** 这些数据库没有账号概念，或密码只是可选的访问密钥。 */
+export const PASSWORD_OPTIONAL: DatabaseKind[] = ['milvus', 'meilisearch', 'influxdb'];

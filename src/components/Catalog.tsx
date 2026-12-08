@@ -39,7 +39,7 @@ export function Catalog({ versions, onInstall, onCreate, onUninstall }: Props) {
             ariaLabel="按数据库类型筛选"
             value={kind}
             onChange={setKind}
-            options={(['all', 'mysql', 'postgres', 'mongodb', 'redis'] as const).map((item) => ({
+            options={(['all', 'mysql', 'mariadb', 'postgres', 'mongodb', 'redis', 'milvus', 'meilisearch', 'influxdb'] as const).map((item) => ({
               value: item,
               label: item === 'all' ? '全部' : DB_META[item].name,
               count: item === 'all' ? versions.length : versions.filter((version) => version.kind === item).length,

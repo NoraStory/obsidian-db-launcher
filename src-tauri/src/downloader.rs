@@ -171,6 +171,24 @@ impl DownloadManager {
             isolate_invalid_archive(&archive)?;
             bail!("SHA-256 校验失败，文件已隔离");
         }
+
+        // 部分官方包是单个 exe（例如 Meilisearch），直接落到运行时目录，不做解压。
+        let mut head = [0u8; 2];
+        let is_raw = std::fs::File::open(&archive)
+            .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut head))
+            .is_ok()
+            && &head == b"MZ";
+        if is_raw {
+            if final_path.exists() {
+                bail!("运行时目录已存在但未标记完成，请检查后再安装");
+            }
+            std::fs::create_dir_all(&final_path)?;
+            let executable = version.id.split('-').next().unwrap_or("runtime");
+            std::fs::copy(&archive, final_path.join(format!("{executable}.exe")))?;
+            std::fs::write(final_path.join(".ready"), format!("sha256={hash}\n"))?;
+            return Ok(());
+        }
+
         let staging = root
             .join("runtimes")
             .join(format!(".installing-{}", uuid::Uuid::new_v4()));

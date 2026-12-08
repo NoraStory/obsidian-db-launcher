@@ -312,6 +312,62 @@ mod e2e_tests {
     }
 
     #[test]
+    #[ignore = "使用预置运行时与真实数据库进程，需显式运行"]
+    fn new_databases_real_lifecycle() {
+        let root = std::env::var_os("OBSIDIAN_E2E_ROOT")
+            .map(PathBuf::from)
+            .expect("真实验收需要设置 OBSIDIAN_E2E_ROOT");
+        let app = tauri::Builder::default()
+            .any_thread()
+            .build(tauri::generate_context!())
+            .expect("创建 Tauri 验收上下文");
+        tauri::async_runtime::block_on(async move {
+            let state = Arc::new(AppState::new(root).unwrap());
+            let app = app.handle().clone();
+            let password = "ObsidianE2e!2026";
+            for version_id in [
+                "milvus-lite-3.2.2",
+                "meilisearch-1.60.0",
+                "influxdb-3.12.3",
+                "mariadb-11.4.12",
+            ] {
+                let prefix = format!("验收 {version_id}");
+                state
+                    .create(CreateInstanceInput {
+                        version_id: version_id.into(),
+                        name: format!("{prefix} {}", uuid::Uuid::new_v4()),
+                        port: 0,
+                        username: "root".into(),
+                        password: password.into(),
+                    })
+                    .unwrap();
+                let id = state
+                    .dashboard()
+                    .unwrap()
+                    .instances
+                    .into_iter()
+                    .find(|item| item.runtime_id == version_id && item.name.starts_with(&prefix))
+                    .expect("创建验收实例")
+                    .id;
+                let runtime = catalog::runtime_path(&state.root(), version_id);
+                let result: Result<()> = async {
+                    state.clone().start(app.clone(), id.clone()).await?;
+                    let instance = state.instance(&id)?;
+                    assert_eq!(instance.status, InstanceStatus::Running);
+                    process::health(&instance, &runtime, Some(password)).await?;
+                    state.clone().stop(app.clone(), id.clone()).await?;
+                    assert_eq!(state.instance(&id)?.status, InstanceStatus::Stopped);
+                    Ok(())
+                }
+                .await;
+                let _ = state.clone().stop(app.clone(), id.clone()).await;
+                let _ = state.clone().delete(app.clone(), id).await;
+                result.unwrap_or_else(|error| panic!("{version_id} 生命周期失败：{error:#}"));
+            }
+        });
+    }
+
+    #[test]
     #[ignore = "使用真实 Tauri 状态与两个 MySQL 实例，需显式运行"]
     fn mysql_state_real_lifecycle() {
         let (root, password, new_password) = context();

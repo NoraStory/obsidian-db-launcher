@@ -21,7 +21,7 @@ interface Props {
   onToast: (text: string, error?: boolean) => void;
 }
 
-const KINDS: (DatabaseKind | 'all')[] = ['all', 'mysql', 'postgres', 'mongodb', 'redis'];
+const KINDS: (DatabaseKind | 'all')[] = ['all', 'mysql', 'mariadb', 'postgres', 'mongodb', 'redis', 'milvus', 'meilisearch', 'influxdb'];
 
 export function Instances({
   instances,

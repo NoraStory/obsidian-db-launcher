@@ -3,7 +3,9 @@ import type { ConnectionFormat, DatabaseKind, DbInstance } from '../types';
 export const MASK = '••••••••';
 
 export function formatsFor(kind: DatabaseKind): ConnectionFormat[] {
-  if (kind === 'mysql' || kind === 'postgres') return ['uri', 'jdbc', 'cli', 'env'];
+  if (kind === 'mysql' || kind === 'postgres' || kind === 'mariadb') {
+    return ['uri', 'jdbc', 'cli', 'env'];
+  }
   return ['uri', 'cli', 'env'];
 }
 
@@ -88,5 +90,46 @@ export function buildConnection(
         ].join('\n');
       }
       return `redis://:${encodedSecret}@${host}:${port}/0`;
+    case 'mariadb':
+      if (format === 'jdbc') {
+        return `jdbc:mariadb://${host}:${port}/app?useSSL=false&allowPublicKeyRetrieval=true`;
+      }
+      if (format === 'cli') {
+        return `mariadb -h ${host} -P ${port} -u ${user} -p`;
+      }
+      if (format === 'env') {
+        return [
+          `MARIADB_HOST=${host}`,
+          `MARIADB_PORT=${port}`,
+          `MARIADB_USER=${user}`,
+          `MARIADB_PASSWORD=${secret}`,
+          'MARIADB_DATABASE=app',
+        ].join('\n');
+      }
+      return `mariadb://${encodedUser}:${encodedSecret}@${host}:${port}/app`;
+    case 'milvus':
+      if (format === 'cli') {
+        return `from pymilvus import MilvusClient\nclient = MilvusClient(uri="http://${host}:${port}")`;
+      }
+      if (format === 'env') {
+        return [`MILVUS_HOST=${host}`, `MILVUS_PORT=${port}`, `MILVUS_URI=http://${host}:${port}`].join('\n');
+      }
+      return `http://${host}:${port}`;
+    case 'meilisearch':
+      if (format === 'cli') {
+        return `curl -H "Authorization: Bearer ${secret}" http://${host}:${port}/indexes`;
+      }
+      if (format === 'env') {
+        return [`MEILI_HOST=http://${host}:${port}`, `MEILI_MASTER_KEY=${secret}`].join('\n');
+      }
+      return `http://${host}:${port}`;
+    case 'influxdb':
+      if (format === 'cli') {
+        return `curl http://${host}:${port}/health`;
+      }
+      if (format === 'env') {
+        return [`INFLUXDB3_URL=http://${host}:${port}`].join('\n');
+      }
+      return `http://${host}:${port}`;
   }
 }

@@ -38,6 +38,11 @@ pub(crate) fn redis_binary(runtime: &Path, name: &str) -> PathBuf {
     runtime.join(format!("{name}.exe"))
 }
 
+/// Milvus Lite 是纯 Python 引擎，随运行时内置便携 Python。
+fn python_binary(runtime: &Path) -> PathBuf {
+    runtime.join("python").join("python.exe")
+}
+
 fn base_command(executable: &Path, instance: &DbInstance) -> Command {
     let mut command = Command::new(executable);
     command.current_dir(instance.root.join("tmp"));
@@ -180,6 +185,36 @@ pub async fn initialize(instance: &DbInstance, runtime: &Path, password: &str) -
             std::fs::create_dir_all(&data)?;
         }
         DatabaseKind::Redis => std::fs::create_dir_all(&data)?,
+        DatabaseKind::Mariadb => {
+            let compatible_root = crate::native_path::mysql_compatible_root(
+                instance
+                    .root
+                    .parent()
+                    .and_then(Path::parent)
+                    .context("实例目录结构无效")?,
+            )?;
+            // 与 MySQL 一样：数据目录经 ASCII 目录联接访问，初始化阶段不设置密码，
+            // 首次启动后再通过客户端设置，避免密码出现在进程参数中。
+            let args = vec![format!(
+                "--datadir={}",
+                compatible_root
+                    .join("instances")
+                    .join(&instance.id)
+                    .join("data")
+                    .display()
+            )];
+            run_checked(
+                &binary(runtime, "mariadb-install-db"),
+                instance,
+                &args,
+                None,
+                None,
+            )
+            .await?;
+        }
+        DatabaseKind::Milvus | DatabaseKind::Meilisearch | DatabaseKind::Influxdb => {
+            std::fs::create_dir_all(&data)?;
+        }
     }
     Ok(())
 }
@@ -202,6 +237,13 @@ pub fn write_config(instance: &DbInstance, _runtime: &Path, bootstrap: bool) -> 
             std::fs::write(path, format!("{base}{settings}"))?;
             std::fs::write(instance.root.join("data").join("pg_hba.conf"), "host all all 127.0.0.1/32 scram-sha-256\nhost all all ::1/128 scram-sha-256\n")?;
         }
+        DatabaseKind::Mariadb => {
+            let root = crate::native_path::mysql_compatible_root(instance.root.parent().and_then(Path::parent).context("实例目录结构无效")?)?;
+            let instance_dir = root.join("instances").join(&instance.id);
+            std::fs::write(config.join("my.ini"), format!("[mysqld]\nbasedir=\"{}\"\ndatadir=\"{}\"\nport={}\nbind-address=127.0.0.1\ntmpdir=\"{}\"\nlog_error=\"{}\"\nskip-log-bin\n", normalized(&root.join("runtimes").join(&instance.runtime_id)), normalized(&instance_dir.join("data")), instance.port, normalized(&instance_dir.join("tmp")), normalized(&instance_dir.join("logs").join("server.log"))))?;
+        }
+        // 这三个数据库通过启动参数配置，不写入配置文件。
+        DatabaseKind::Milvus | DatabaseKind::Meilisearch | DatabaseKind::Influxdb => {}
         DatabaseKind::Mongodb => std::fs::write(config.join("mongod.cfg"), format!("storage:\n  dbPath: \"{}\"\nsystemLog:\n  destination: file\n  path: \"{}\"\n  logAppend: true\nnet:\n  bindIp: 127.0.0.1\n  port: {}\nsecurity:\n  authorization: {}\n", data, logs, instance.port, if bootstrap { "disabled" } else { "enabled" }))?,
         DatabaseKind::Redis => write_redis_config(instance, &crate::credentials::load(&instance.id)?)?,
     }
@@ -227,8 +269,14 @@ pub fn pid_matches(instance: &DbInstance, runtime: &Path, pid: u32) -> bool {
         DatabaseKind::Postgres => "postgres",
         DatabaseKind::Mongodb => "mongod",
         DatabaseKind::Redis => "redis-server",
+        DatabaseKind::Milvus => "",
+        DatabaseKind::Meilisearch => "meilisearch",
+        DatabaseKind::Influxdb => "influxdb3",
+        DatabaseKind::Mariadb => "mariadbd",
     };
-    let expected = if instance.kind == DatabaseKind::Mysql {
+    let expected = if instance.kind == DatabaseKind::Milvus {
+        python_binary(runtime)
+    } else if matches!(instance.kind, DatabaseKind::Mysql | DatabaseKind::Mariadb) {
         let Ok(root) = crate::native_path::mysql_compatible_root(
             instance
                 .root
@@ -242,7 +290,10 @@ pub fn pid_matches(instance: &DbInstance, runtime: &Path, pid: u32) -> bool {
             &root.join("runtimes").join(&instance.runtime_id),
             executable_name,
         )
-    } else if instance.kind == DatabaseKind::Redis {
+    } else if matches!(
+        instance.kind,
+        DatabaseKind::Redis | DatabaseKind::Meilisearch | DatabaseKind::Influxdb
+    ) {
         redis_binary(runtime, executable_name)
     } else {
         binary(runtime, executable_name)
@@ -268,7 +319,7 @@ pub async fn spawn(
     bootstrap: bool,
 ) -> Result<ManagedProcess> {
     write_config(instance, runtime, bootstrap)?;
-    let mysql_root = if instance.kind == DatabaseKind::Mysql {
+    let mysql_root = if matches!(instance.kind, DatabaseKind::Mysql | DatabaseKind::Mariadb) {
         Some(crate::native_path::mysql_compatible_root(
             instance
                 .root
@@ -279,6 +330,8 @@ pub async fn spawn(
     } else {
         None
     };
+    let data_dir = instance.root.join("data").display().to_string();
+    let bind = format!("127.0.0.1:{}", instance.port);
     let (executable, args) = match instance.kind {
         DatabaseKind::Mysql => (
             binary(
@@ -288,6 +341,17 @@ pub async fn spawn(
                     .join("runtimes")
                     .join(&instance.runtime_id),
                 "mysqld",
+            ),
+            vec!["--defaults-file=my.ini".into(), "--console".into()],
+        ),
+        DatabaseKind::Mariadb => (
+            binary(
+                &mysql_root
+                    .as_ref()
+                    .unwrap()
+                    .join("runtimes")
+                    .join(&instance.runtime_id),
+                "mariadbd",
             ),
             vec!["--defaults-file=my.ini".into(), "--console".into()],
         ),
@@ -307,6 +371,45 @@ pub async fn spawn(
             redis_binary(runtime, "redis-server"),
             vec!["redis.conf".into()],
         ),
+        DatabaseKind::Milvus => (
+            python_binary(runtime),
+            vec![
+                "-m".into(),
+                "milvus_lite".into(),
+                "server".into(),
+                "--data-dir".into(),
+                data_dir.clone(),
+                "--host".into(),
+                "127.0.0.1".into(),
+                "--port".into(),
+                instance.port.to_string(),
+            ],
+        ),
+        DatabaseKind::Meilisearch => (
+            redis_binary(runtime, "meilisearch"),
+            vec![
+                "--db-path".into(),
+                data_dir.clone(),
+                "--http-addr".into(),
+                bind.clone(),
+            ],
+        ),
+        DatabaseKind::Influxdb => (
+            redis_binary(runtime, "influxdb3"),
+            vec![
+                "serve".into(),
+                "--node-id".into(),
+                instance.id.clone(),
+                "--object-store".into(),
+                "file".into(),
+                "--data-dir".into(),
+                data_dir.clone(),
+                "--http-bind".into(),
+                bind.clone(),
+                // 本地开发模式：仅监听 127.0.0.1，关闭令牌鉴权，免去首次创建令牌的步骤。
+                "--without-auth".into(),
+            ],
+        ),
     };
     if !executable.is_file() {
         bail!("找不到数据库程序：{}", executable.display());
@@ -314,10 +417,13 @@ pub async fn spawn(
     let mut command = base_command(&executable, instance);
     if matches!(
         instance.kind,
-        DatabaseKind::Mysql | DatabaseKind::Mongodb | DatabaseKind::Redis
+        DatabaseKind::Mysql
+            | DatabaseKind::Mariadb
+            | DatabaseKind::Mongodb
+            | DatabaseKind::Redis
     ) {
         // 避免 Windows 数据库程序无法解析非 ASCII 的配置文件绝对路径。
-        if instance.kind == DatabaseKind::Mysql {
+        if matches!(instance.kind, DatabaseKind::Mysql | DatabaseKind::Mariadb) {
             command.current_dir(
                 mysql_root
                     .as_ref()
@@ -330,6 +436,15 @@ pub async fn spawn(
             command.current_dir(instance.root.join("config"));
         }
     }
+    if instance.kind == DatabaseKind::Meilisearch {
+        // 主密钥只通过环境变量传递，不进入进程参数。
+        if let Ok(key) = crate::credentials::load(&instance.id) {
+            if !key.is_empty() {
+                command.env("MEILI_MASTER_KEY", key);
+            }
+        }
+    }
+    let _ = bind;
     for name in ["launcher.log", "server.log"] {
         rotate_log(&instance.root.join("logs").join(name))?;
     }
@@ -502,6 +617,48 @@ pub async fn health(instance: &DbInstance, runtime: &Path, password: Option<&str
                 bail!("Redis 未通过 PING 健康检查");
             }
         }
+        DatabaseKind::Mariadb => {
+            let args = vec![
+                "--protocol=TCP".into(),
+                "--host=127.0.0.1".into(),
+                format!("--port={}", instance.port),
+                "--user=root".into(),
+                "--batch".into(),
+                "--skip-column-names".into(),
+                "-e".into(),
+                "SELECT 1".into(),
+            ];
+            run_checked(
+                &binary(runtime, "mariadb"),
+                instance,
+                &args,
+                None,
+                Some(("MYSQL_PWD", password.unwrap_or(""))),
+            )
+            .await?;
+        }
+        DatabaseKind::Milvus => {
+            // Milvus Lite 暴露 gRPC 端口，用 TCP 连通性确认服务已就绪。
+            tokio::time::timeout(
+                Duration::from_secs(2),
+                tokio::net::TcpStream::connect(("127.0.0.1", instance.port)),
+            )
+            .await
+            .context("Milvus Lite 端口未就绪")??;
+        }
+        DatabaseKind::Meilisearch | DatabaseKind::Influxdb => {
+            let client = reqwest::Client::builder()
+                .timeout(Duration::from_secs(2))
+                .build()?;
+            let response = client
+                .get(format!("http://127.0.0.1:{}/health", instance.port))
+                .send()
+                .await
+                .context("HTTP 健康检查请求失败")?;
+            if !response.status().is_success() {
+                bail!("HTTP 健康检查返回 {}", response.status());
+            }
+        }
     }
     Ok(())
 }
@@ -524,6 +681,33 @@ pub async fn initialize_mysql_password(
     ];
     run_checked(
         &binary(runtime, "mysql"),
+        instance,
+        &args,
+        Some(&sql),
+        Some(("MYSQL_PWD", "")),
+    )
+    .await?;
+    Ok(())
+}
+
+pub async fn initialize_mariadb_password(
+    instance: &DbInstance,
+    runtime: &Path,
+    password: &str,
+) -> Result<()> {
+    // 初始化阶段 root 为空密码，首次启动后通过 stdin 传入 SQL 设置密码。
+    let sql = format!(
+        "ALTER USER 'root'@'localhost' IDENTIFIED BY '{}';\n",
+        sql_literal(password)
+    );
+    let args = vec![
+        "--protocol=TCP".into(),
+        "--host=127.0.0.1".into(),
+        format!("--port={}", instance.port),
+        "--user=root".into(),
+    ];
+    run_checked(
+        &binary(runtime, "mariadb"),
         instance,
         &args,
         Some(&sql),
@@ -560,6 +744,29 @@ pub async fn change_password(
                 Some(("MYSQL_PWD", old_password)),
             )
             .await?;
+        }
+        DatabaseKind::Mariadb => {
+            let sql = format!(
+                "ALTER USER 'root'@'localhost' IDENTIFIED BY '{}';\n",
+                sql_literal(new_password)
+            );
+            let args = vec![
+                "--protocol=TCP".into(),
+                "--host=127.0.0.1".into(),
+                format!("--port={}", instance.port),
+                "--user=root".into(),
+            ];
+            run_checked(
+                &binary(runtime, "mariadb"),
+                instance,
+                &args,
+                Some(&sql),
+                Some(("MYSQL_PWD", old_password)),
+            )
+            .await?;
+        }
+        DatabaseKind::Milvus | DatabaseKind::Meilisearch | DatabaseKind::Influxdb => {
+            bail!("该数据库不支持在线修改访问密钥")
         }
         DatabaseKind::Postgres => {
             let sql = format!(
@@ -694,6 +901,23 @@ pub async fn graceful_stop(instance: &DbInstance, runtime: &Path, password: &str
         )
         .await
         .map(|_| ()),
+        DatabaseKind::Mariadb => run_checked(
+            &binary(runtime, "mariadb-admin"),
+            instance,
+            &[
+                "--protocol=TCP".into(),
+                "--host=127.0.0.1".into(),
+                format!("--port={}", instance.port),
+                "--user=root".into(),
+                "shutdown".into(),
+            ],
+            None,
+            Some(("MYSQL_PWD", password)),
+        )
+        .await
+        .map(|_| ()),
+        // 以下数据库没有独立的关闭命令，由上层的进程终止兜底完成。
+        DatabaseKind::Milvus | DatabaseKind::Meilisearch | DatabaseKind::Influxdb => Ok(()),
         DatabaseKind::Postgres => run_checked(
             &binary(runtime, "pg_ctl"),
             instance,

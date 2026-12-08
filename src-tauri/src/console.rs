@@ -29,6 +29,30 @@ pub async fn execute(
     }
     let started = Instant::now();
     match instance.kind {
+        DatabaseKind::Mariadb => {
+            let args = vec![
+                "--protocol=TCP".into(),
+                "--default-character-set=utf8mb4".into(),
+                "--host=127.0.0.1".into(),
+                format!("--port={}", instance.port),
+                "--user=root".into(),
+                "--batch".into(),
+            ];
+            let output = process::run_capture(
+                &process::binary(runtime, "mariadb"),
+                instance,
+                &args,
+                Some(statement),
+                Some(("MYSQL_PWD", password)),
+                TIMEOUT,
+            )
+            .await?;
+            let (columns, rows) = parse_tsv(&output);
+            Ok(finish_table(columns, rows, started))
+        }
+        DatabaseKind::Milvus | DatabaseKind::Meilisearch | DatabaseKind::Influxdb => {
+            bail!("该数据库暂不支持内置查询台，请使用官方客户端或 REST API 工具")
+        }
         DatabaseKind::Mysql => {
             let args = vec![
                 "--protocol=TCP".into(),

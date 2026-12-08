@@ -15,9 +15,6 @@ impl AppState {
         if name.is_empty() || name.chars().any(char::is_control) || name.len() > 64 {
             bail!("实例名称须为 1–64 个非控制字符");
         }
-        if input.password.len() < 8 || input.password.chars().any(char::is_control) {
-            bail!("密码至少 8 位且不能包含换行等控制字符");
-        }
         if input.username.is_empty()
             || !input
                 .username
@@ -29,6 +26,11 @@ impl AppState {
         let version = catalog::find(&self.root(), &input.version_id).context("版本不存在")?;
         if !version.installed {
             bail!("请先安装并校验该数据库运行时");
+        }
+        if input.password.chars().any(char::is_control)
+            || (input.password.len() < 8 && !(version.kind.password_optional() && input.password.is_empty()))
+        {
+            bail!("密码至少 8 位且不能包含换行等控制字符");
         }
         let instances = self.store.lock().instances()?;
         if instances
@@ -48,7 +50,7 @@ impl AppState {
         for folder in ["data", "config", "logs", "tmp"] {
             std::fs::create_dir_all(root.join(folder))?;
         }
-        let username = if version.kind == DatabaseKind::Mysql {
+        let username = if matches!(version.kind, DatabaseKind::Mysql | DatabaseKind::Mariadb) {
             "root".into()
         } else {
             input.username
@@ -70,7 +72,9 @@ impl AppState {
             memory_bytes: 0,
             started_at: None,
         };
-        credentials::save(&id, &input.password)?;
+        if !input.password.is_empty() {
+            credentials::save(&id, &input.password)?;
+        }
         if let Err(error) = self.save(&instance) {
             credentials::remove(&id);
             let _ = std::fs::remove_dir_all(&instance.root);
@@ -87,7 +91,11 @@ impl AppState {
             return Ok(());
         }
         ports::validate(instance.port, &self.store.lock().instances()?, Some(&id))?;
-        let password = credentials::load(&id)?;
+        let password = if instance.kind.password_optional() {
+            credentials::load(&id).unwrap_or_default()
+        } else {
+            credentials::load(&id)?
+        };
         instance = self.set_status(&id, InstanceStatus::Starting, None, &app)?;
         let runtime = catalog::runtime_path(&self.root(), &instance.runtime_id);
         let result = self
@@ -146,6 +154,14 @@ impl AppState {
                 process::wait_until_ready(instance, runtime, Some("")).await?;
                 process::initialize_mysql_password(instance, runtime, password).await?;
             }
+        }
+        if instance.kind == DatabaseKind::Mariadb && fresh
+            && process::health(instance, runtime, Some(password))
+                .await
+                .is_err()
+        {
+            process::wait_until_ready(instance, runtime, Some("")).await?;
+            process::initialize_mariadb_password(instance, runtime, password).await?;
         }
         process::wait_until_ready(instance, runtime, Some(password)).await?;
         std::fs::write(instance.root.join("config").join(".initialized"), "ok\n")?;

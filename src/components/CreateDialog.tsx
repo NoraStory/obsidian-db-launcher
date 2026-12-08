@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Check, Database, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
-import { DB_META } from '../types';
+import { DB_META, PASSWORD_OPTIONAL } from '../types';
 import type { CreateInstanceInput, DbInstance, VersionInfo } from '../types';
 import { Button, Dialog, DialogClose, DialogTitle, Field } from './ui';
 
@@ -48,13 +48,25 @@ export function CreateDialog({ open, versions, instances, initialVersion, onOpen
   useEffect(() => {
     if (!selected) return;
     setPort(nextPort);
-    setUsername(selected.kind === 'postgres' ? 'postgres' : selected.kind === 'redis' ? 'default' : 'root');
+    setUsername(
+      selected.kind === 'postgres'
+        ? 'postgres'
+        : selected.kind === 'mariadb'
+          ? 'root'
+          : 'default',
+    );
     setName(`${DB_META[selected.kind].name} 开发库`);
+    if (PASSWORD_OPTIONAL.includes(selected.kind)) setPassword('');
   }, [versionId]);
+
+  const passwordOptional = selected ? PASSWORD_OPTIONAL.includes(selected.kind) : false;
+  const accountLocked = selected
+    ? ['mysql', 'mariadb', 'redis', 'milvus', 'meilisearch', 'influxdb'].includes(selected.kind)
+    : false;
 
   async function submit() {
     if (!selected) return;
-    if (password.length < 8) {
+    if (!passwordOptional && password.length < 8) {
       setError('密码至少需要 8 个字符');
       return;
     }
@@ -162,15 +174,24 @@ export function CreateDialog({ open, versions, instances, initialVersion, onOpen
               </Field>
             </div>
             <div className="form-grid">
-              <Field label="管理员账号">
+              <Field label="管理员账号" hint={accountLocked ? '该数据库使用固定账号' : undefined}>
                 <input
                   className="input"
                   value={username}
-                  disabled={selected?.kind === 'mysql' || selected?.kind === 'redis'}
+                  disabled={accountLocked}
                   onChange={(event) => setUsername(event.target.value)}
                 />
               </Field>
-              <Field label="管理员密码" hint="至少 8 个字符">
+              <Field
+                label={passwordOptional ? '访问密钥（可选）' : '管理员密码'}
+                hint={
+                  passwordOptional
+                    ? selected?.kind === 'meilisearch'
+                      ? '留空则运行在开发模式；填写后作为主密钥'
+                      : '该数据库无需密码，可留空'
+                    : '至少 8 个字符'
+                }
+              >
                 <input
                   className="input"
                   type="password"
@@ -180,7 +201,11 @@ export function CreateDialog({ open, versions, instances, initialVersion, onOpen
                 />
               </Field>
             </div>
-            <p className="form-note">密码保存在 Windows 凭据保管库，不写入 SQLite、进程参数或启动器日志。</p>
+            <p className="form-note">
+              {passwordOptional
+                ? '访问密钥（如填写）保存在 Windows 凭据保管库，不写入 SQLite、进程参数或启动器日志。'
+                : '密码保存在 Windows 凭据保管库，不写入 SQLite、进程参数或启动器日志。'}
+            </p>
           </div>
         )}
 
