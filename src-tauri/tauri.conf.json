@@ -12,10 +12,10 @@
   "app": {
     "windows": [{
       "title": "Obsidian · 本地数据库工作台",
-      "width": 1440,
-      "height": 920,
+      "width": 1297,
+      "height": 698,
       "minWidth": 1080,
-      "minHeight": 700,
+      "minHeight": 640,
       "decorations": true,
       "center": true,
       "theme": "Light"
