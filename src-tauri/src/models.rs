@@ -127,3 +127,46 @@ pub struct DashboardData {
     pub settings: AppSettings,
     pub data_root_bytes: u64,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogTail {
+    pub content: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstanceUsage {
+    pub id: String,
+    pub name: String,
+    pub bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageUsage {
+    pub data_root: String,
+    pub total: u64,
+    pub runtimes: u64,
+    pub instances: u64,
+    pub downloads: u64,
+    pub metadata: u64,
+    pub instance_bytes: Vec<InstanceUsage>,
+    pub runtime_count: usize,
+    pub instance_count: usize,
+    pub disk_total: u64,
+    pub disk_free: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryResult {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+    pub affected: Option<u64>,
+    pub elapsed_ms: u64,
+    pub truncated: bool,
+    pub message: Option<String>,
+    pub kind: String,
+}

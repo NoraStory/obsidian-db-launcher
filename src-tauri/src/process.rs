@@ -34,7 +34,7 @@ pub fn binary(runtime: &Path, name: &str) -> PathBuf {
     runtime.join("bin").join(format!("{name}.exe"))
 }
 
-fn redis_binary(runtime: &Path, name: &str) -> PathBuf {
+pub(crate) fn redis_binary(runtime: &Path, name: &str) -> PathBuf {
     runtime.join(format!("{name}.exe"))
 }
 
@@ -62,6 +62,25 @@ pub async fn run_checked(
     input: Option<&str>,
     secret_env: Option<(&str, &str)>,
 ) -> Result<String> {
+    run_capture(
+        executable,
+        instance,
+        args,
+        input,
+        secret_env,
+        Duration::from_secs(90),
+    )
+    .await
+}
+
+pub async fn run_capture(
+    executable: &Path,
+    instance: &DbInstance,
+    args: &[String],
+    input: Option<&str>,
+    secret_env: Option<(&str, &str)>,
+    timeout: Duration,
+) -> Result<String> {
     let mut command = base_command(executable, instance);
     command.env("PGCONNECT_TIMEOUT", "2");
     command
@@ -86,7 +105,7 @@ pub async fn run_checked(
             .write_all(input.as_bytes())
             .await?;
     }
-    let output = tokio::time::timeout(Duration::from_secs(90), child.wait_with_output())
+    let output = tokio::time::timeout(timeout, child.wait_with_output())
         .await
         .context("数据库命令执行超时")??;
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();

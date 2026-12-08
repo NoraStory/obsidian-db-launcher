@@ -2,6 +2,7 @@
 
 mod backup;
 mod catalog;
+mod console;
 mod credentials;
 mod diagnostics;
 mod downloader;
@@ -12,7 +13,10 @@ mod process;
 mod state;
 mod store;
 
-use models::{AppSettings, CreateInstanceInput, DashboardData, ImportInstanceInput};
+use models::{
+    AppSettings, CreateInstanceInput, DashboardData, ImportInstanceInput, LogTail, QueryResult,
+    StorageUsage,
+};
 use state::AppState;
 use std::{path::PathBuf, sync::Arc};
 use tauri::{
@@ -195,6 +199,50 @@ fn choose_data_root(app: AppHandle) -> Option<String> {
         .map(|path| path.display().to_string())
 }
 
+#[tauri::command]
+fn log_tail(state: State<'_, Arc<AppState>>, id: String, source: String) -> Result<LogTail> {
+    state.log_tail(&id, &source).map_err(error)
+}
+
+#[tauri::command]
+async fn storage_usage(
+    state: State<'_, Arc<AppState>>,
+    force: Option<bool>,
+) -> Result<StorageUsage> {
+    state
+        .inner()
+        .clone()
+        .storage_usage(force.unwrap_or(false))
+        .await
+        .map_err(error)
+}
+
+#[tauri::command]
+fn reveal_password(state: State<'_, Arc<AppState>>, id: String) -> Result<String> {
+    state.reveal_password(&id).map_err(error)
+}
+
+#[tauri::command]
+async fn run_console(
+    state: State<'_, Arc<AppState>>,
+    id: String,
+    input: String,
+) -> Result<QueryResult> {
+    state
+        .inner()
+        .clone()
+        .run_console(id, input)
+        .await
+        .map_err(error)
+}
+
+#[tauri::command]
+async fn stop_all_instances(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<()> {
+    state.inner().clone().stop_all().await;
+    let _ = app.emit("dashboard-changed", ());
+    Ok(())
+}
+
 use tauri::Emitter;
 
 fn main() {
@@ -327,7 +375,12 @@ fn main() {
             choose_backup,
             import_instance,
             save_settings,
-            choose_data_root
+            choose_data_root,
+            log_tail,
+            storage_usage,
+            reveal_password,
+            run_console,
+            stop_all_instances
         ])
         .build(tauri::generate_context!())
         .expect("无法启动 Obsidian DB")
