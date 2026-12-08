@@ -70,11 +70,11 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 从 [Releases](../../releases) 下载 `Obsidian-DB-Setup-0.1.0.exe`，双击运行。安装器使用与主程序一致的液态玻璃界面，可以选择安装目录和是否创建桌面快捷方式。
 
 - 默认安装目录：`%LOCALAPPDATA%\Programs\Obsidian DB`
+- 默认数据目录：安装目录下的 `data` 文件夹，不占用 C 盘；从旧版本升级且旧数据目录中已有实例或运行时时，会继续使用原数据目录
 - 安装内容：`obsidian-db.exe`、`Uninstall.exe`、`install.json`
 - 创建开始菜单快捷方式，并在 `HKCU` 写入卸载项
-- 数据库数据默认位于 `%LOCALAPPDATA%\ObsidianDB\Data`
 
-卸载有三个入口：Windows「设置 → 应用 → Obsidian DB」、安装目录中的 `Uninstall.exe`、应用内「设置 → 卸载应用」。卸载时可以选择保留数据库数据，或勾选确认后连同数据目录一起删除。
+卸载有三个入口：Windows「设置 → 应用 → Obsidian DB」、安装目录中的 `Uninstall.exe`、应用内「设置 → 卸载应用」。卸载时可以选择保留数据库数据（数据位于安装目录内时会保留 `data` 文件夹），或勾选确认后连同数据目录一起删除。
 
 安装包未做代码签名，首次运行可能出现 Windows SmartScreen 提示；请核对 Release 页面提供的 SHA-256。
 

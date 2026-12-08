@@ -180,7 +180,7 @@ export function App() {
               <p className="micro path-preview" title={dir}>
                 将安装到：<code>{dir}</code>
               </p>
-              <p className="micro">建议使用当前用户可写目录；写入 Program Files 需要管理员权限。</p>
+              <p className="micro">建议使用当前用户可写目录；写入 Program Files 需要管理员权限。数据库数据默认保存在安装目录的 data 文件夹。</p>
 
               <div className="options">
                 <label className="option-row">
@@ -198,8 +198,8 @@ export function App() {
                 <div className="option-row static">
                   <ShieldCheck size={17} />
                   <span>
-                    <strong>卸载时再决定数据去留</strong>
-                    <small>应用内或 Uninstall.exe 都会询问保留数据，或连同数据目录一起删除</small>
+                    <strong>数据保存在安装目录下</strong>
+                    <small>数据库运行时与实例数据默认写入安装目录的 data 文件夹，不占用 C 盘</small>
                   </span>
                 </div>
               </div>

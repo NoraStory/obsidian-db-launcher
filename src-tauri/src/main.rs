@@ -332,14 +332,36 @@ async fn uninstall(
 use tauri::Emitter;
 
 fn default_data_root() -> PathBuf {
-    std::env::var_os("OBSIDIAN_DATA_ROOT")
+    if let Some(root) = std::env::var_os("OBSIDIAN_DATA_ROOT") {
+        return PathBuf::from(root);
+    }
+    let legacy = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let base = std::env::var_os("LOCALAPPDATA")
-                .map(PathBuf::from)
-                .unwrap_or_else(std::env::temp_dir);
-            base.join("ObsidianDB").join("Data")
-        })
+        .unwrap_or_else(std::env::temp_dir)
+        .join("ObsidianDB")
+        .join("Data");
+
+    // 安装版：数据默认放在安装目录下的 data 文件夹，不占用 C 盘。
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(directory) = exe.parent() {
+            if directory.join("install.json").is_file() {
+                let data = directory.join("data");
+                let has_entries = |path: &std::path::Path| {
+                    std::fs::read_dir(path)
+                        .map(|mut entries| entries.next().is_some())
+                        .unwrap_or(false)
+                };
+                // 老用户升级：仅当旧目录确实存有实例或运行时、且新位置还没有数据时，继续使用原数据目录。
+                let legacy_in_use = legacy.join("metadata").join("launcher.db").is_file()
+                    && (has_entries(&legacy.join("instances")) || has_entries(&legacy.join("runtimes")));
+                if !data.join("metadata").join("launcher.db").is_file() && legacy_in_use {
+                    return legacy;
+                }
+                return data;
+            }
+        }
+    }
+    legacy
 }
 
 fn silent_uninstall(args: &[String]) {

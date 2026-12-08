@@ -96,7 +96,7 @@ export function UninstallPanel({ onCancel }: { onCancel?: () => void }) {
           <span className="choice-icon"><Database size={18} weight="light" /></span>
           <span className="choice-copy">
             <strong>保留数据库数据</strong>
-            <small>只删除应用与快捷方式，实例、数据和备份缓存继续保留在数据目录。</small>
+            <small>只删除应用与快捷方式，实例、数据和备份缓存继续保留在数据目录（默认为安装目录下的 data 文件夹）。</small>
           </span>
           <span className="choice-radio" />
         </button>

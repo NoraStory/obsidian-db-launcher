@@ -55,6 +55,10 @@ $programs = [Environment]::GetFolderPath('Programs')
 if ($desktop) { Remove-Item (Join-Path $desktop 'Obsidian DB.lnk') -Force }
 if ($programs) { Remove-Item (Join-Path $programs 'Obsidian DB.lnk') -Force }
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ObsidianDB' -Recurse -Force
+$dataInsideInstall = $false
+if ($data -and $install -and ($data -ne $install)) {
+  $dataInsideInstall = $data.StartsWith($install, [StringComparison]::OrdinalIgnoreCase)
+}
 if ($deleteData -and $data -and ($data -ne $install)) {
   $marker = Join-Path $data 'metadata\launcher.db'
   $instances = Join-Path $data 'instances'
@@ -72,13 +76,21 @@ if ($deleteData -and $data -and ($data -ne $install)) {
 } else {
   Write-Log "保留数据库数据：$data"
 }
-Write-Log "删除安装目录：$install"
-for ($i = 0; $i -lt 40; $i++) {
-  Remove-Item $install -Recurse -Force
-  if (-not (Test-Path $install)) { break }
-  Start-Sleep -Milliseconds 250
+if ((-not $deleteData) -and $dataInsideInstall) {
+  Write-Log "保留安装目录内的数据文件夹，仅清理应用文件：$install"
+  Get-ChildItem -LiteralPath $install -Force | Where-Object { $_.FullName -ne $data } | ForEach-Object {
+    Remove-Item $_.FullName -Recurse -Force
+  }
+  if (Test-Path (Join-Path $install 'obsidian-db.exe')) { Write-Log '应用文件仍有残留，请手动删除' } else { Write-Log '卸载完成，数据已保留' }
+} else {
+  Write-Log "删除安装目录：$install"
+  for ($i = 0; $i -lt 40; $i++) {
+    Remove-Item $install -Recurse -Force
+    if (-not (Test-Path $install)) { break }
+    Start-Sleep -Milliseconds 250
+  }
+  if (Test-Path $install) { Write-Log '安装目录仍有残留，请手动删除' } else { Write-Log '卸载完成' }
 }
-if (Test-Path $install) { Write-Log '安装目录仍有残留，请手动删除' } else { Write-Log '卸载完成' }
 Remove-Item $MyInvocation.MyCommand.Path -Force
 "#;
 
@@ -115,5 +127,17 @@ mod tests {
     fn quotes_single_quotes_in_paths() {
         let text = script(Path::new("C:\\O'Brien"), Path::new("C:\\Data"), true, 7);
         assert!(text.contains("C:\\O''Brien"));
+    }
+
+    #[test]
+    fn keeps_data_folder_inside_install_dir() {
+        let text = script(
+            Path::new("C:\\Apps\\Obsidian DB"),
+            Path::new("C:\\Apps\\Obsidian DB\\data"),
+            false,
+            3,
+        );
+        assert!(text.contains("$dataInsideInstall = $data.StartsWith($install"));
+        assert!(text.contains("Where-Object { $_.FullName -ne $data }"));
     }
 }
