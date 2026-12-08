@@ -1,9 +1,10 @@
-import { FolderOpen, HardDrives, ShieldCheck, UploadSimple } from '@phosphor-icons/react';
+import { FolderOpen, HardDrives, ShieldCheck, Trash, UploadSimple } from '@phosphor-icons/react';
 import * as Switch from '@radix-ui/react-switch';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type { AppSettings } from '../types';
-import { Button, Field, PageHeader } from './ui';
+import { Button, Dialog, DialogTitle, Field, PageHeader } from './ui';
+import { UninstallPanel } from './UninstallPanel';
 
 interface Props {
   settings: AppSettings;
@@ -14,8 +15,25 @@ interface Props {
 export function Settings({ settings, onSave, onImport }: Props) {
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState(false);
+  const [uninstallOpen, setUninstallOpen] = useState(false);
+  const [canUninstall, setCanUninstall] = useState(false);
 
   useEffect(() => setDraft(settings), [settings]);
+
+  useEffect(() => {
+    let disposed = false;
+    api
+      .uninstallInfo()
+      .then(() => {
+        if (!disposed) setCanUninstall(true);
+      })
+      .catch(() => {
+        if (!disposed) setCanUninstall(false);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, []);
 
   async function save() {
     const ok = await onSave(draft);
@@ -121,6 +139,28 @@ export function Settings({ settings, onSave, onImport }: Props) {
             </div>
           </section>
 
+          {canUninstall ? (
+            <section className="section danger-section">
+              <div className="section-head">
+                <Trash size={18} weight="light" />
+                <div>
+                  <h2>卸载应用</h2>
+                  <p>移除应用文件、快捷方式与卸载注册项</p>
+                </div>
+              </div>
+              <div className="section-body">
+                <p className="muted" style={{ fontSize: 12, lineHeight: 1.7 }}>
+                  卸载时可以保留数据库数据，或连同数据目录一起删除。安装目录中也会生成 Uninstall.exe，可从 Windows 应用列表或开始菜单直接卸载。
+                </p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button variant="danger" icon={<Trash size={15} />} onClick={() => setUninstallOpen(true)}>
+                    卸载 Obsidian DB
+                  </Button>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
           <div>
             <Button variant="primary" onClick={save}>
               {saved ? '设置已保存' : '保存设置'}
@@ -135,6 +175,13 @@ export function Settings({ settings, onSave, onImport }: Props) {
           <small>当前版本 0.1.0</small>
         </aside>
       </div>
+
+      <Dialog open={uninstallOpen} onOpenChange={setUninstallOpen}>
+        <DialogTitle className="sr-only">卸载 Obsidian DB</DialogTitle>
+        <div className="dialog-body">
+          <UninstallPanel onCancel={() => setUninstallOpen(false)} />
+        </div>
+      </Dialog>
     </div>
   );
 }

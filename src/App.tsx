@@ -1,4 +1,5 @@
 import { MagnifyingGlass, Plus } from '@phosphor-icons/react';
+import { listen } from '@tauri-apps/api/event';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Catalog } from './components/Catalog';
@@ -12,6 +13,7 @@ import { Instances } from './components/Instances';
 import { NotificationCenter } from './components/NotificationCenter';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
+import { UninstallScreen } from './components/UninstallScreen';
 import { Button, GlassSurface, Magnetic, ToastLayer } from './components/ui';
 import type { ToastMessage } from './components/ui';
 import { api, isDesktop, onDashboardChanged } from './lib/api';
@@ -45,6 +47,7 @@ export default function App() {
   const [initialVersion, setInitialVersion] = useState<string>();
   const [detail, setDetail] = useState<{ id: string; tab?: InstanceTab }>();
   const [toast, setToast] = useState<ToastMessage>();
+  const [mode, setMode] = useState<'normal' | 'uninstall' | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
 
@@ -65,6 +68,27 @@ export default function App() {
     refresh();
     return onDashboardChanged(refresh);
   }, [refresh]);
+
+  useEffect(() => {
+    api
+      .startupMode()
+      .then((next) => setMode(next))
+      .catch(() => setMode('normal'));
+  }, []);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let disposed = false;
+    let unlisten = () => {};
+    listen('show-uninstall', () => setMode('uninstall')).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten();
+    };
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -159,6 +183,22 @@ export default function App() {
     ['queued', 'downloading', 'verifying', 'paused'].includes(task.status),
   ).length;
   const selected = data.instances.find((instance) => instance.id === detail?.id);
+
+  if (mode === null) {
+    return (
+      <div className="boot-screen">
+        <span className="spinner" />
+      </div>
+    );
+  }
+
+  if (mode === 'uninstall') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <UninstallScreen />
+      </MotionConfig>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion={data.settings.reducedEffects ? 'always' : 'user'}>

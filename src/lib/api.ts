@@ -11,6 +11,7 @@ import type {
   LogTail,
   QueryResult,
   StorageUsage,
+  UninstallInfo,
 } from '../types';
 
 export const isDesktop = '__TAURI_INTERNALS__' in window;
@@ -40,6 +41,10 @@ export interface LauncherApi {
   storageUsage(force?: boolean): Promise<StorageUsage>;
   revealPassword(id: string): Promise<string>;
   runConsole(id: string, input: string): Promise<QueryResult>;
+  startupMode(): Promise<'normal' | 'uninstall'>;
+  uninstallInfo(): Promise<UninstallInfo>;
+  uninstall(deleteData: boolean): Promise<void>;
+  quitApp(): Promise<void>;
 }
 
 const desktopApi: LauncherApi = {
@@ -67,6 +72,10 @@ const desktopApi: LauncherApi = {
   storageUsage: (force) => invoke('storage_usage', { force: force ?? null }),
   revealPassword: (id) => invoke('reveal_password', { id }),
   runConsole: (id, input) => invoke('run_console', { id, input }),
+  startupMode: () => invoke('startup_mode'),
+  uninstallInfo: () => invoke('uninstall_info'),
+  uninstall: async (deleteData) => { await invoke('uninstall', { deleteData }); },
+  quitApp: async () => { await invoke('quit_app'); },
 };
 
 export const api = isDesktop ? desktopApi : demoApi;

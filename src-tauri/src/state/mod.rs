@@ -81,6 +81,10 @@ impl AppState {
         self.root.read().clone()
     }
 
+    pub fn data_root(&self) -> Result<PathBuf> {
+        Ok(self.store.lock().settings(&self.root())?.data_root)
+    }
+
     pub fn take_resume(&self) -> Vec<String> {
         std::mem::take(&mut *self.resume.lock())
     }

@@ -82,6 +82,10 @@ export const demoApi: LauncherApi = {
   storageUsage: async () => storage(),
   revealPassword: async () => { throw new Error('浏览器预览模式不会读取真实密码，请在桌面应用中查看'); },
   runConsole: async () => { throw new Error('浏览器预览模式无法连接数据库，请在桌面应用中执行查询'); },
+  startupMode: async () => 'normal',
+  uninstallInfo: async () => { throw new Error('浏览器预览模式不支持卸载'); },
+  uninstall: async () => { throw new Error('浏览器预览模式不支持卸载'); },
+  quitApp: async () => undefined,
 };
 
 export function demoListen(callback: () => void): () => void {

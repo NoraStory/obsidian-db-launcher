@@ -354,3 +354,15 @@ src/styles/pages/{dashboard,instances,catalog,downloads,settings,console}.css
 - **落地位置**：侧栏（clear）、顶部搜索（tint）、通知按钮 / 通知弹层、命令面板、弹窗、AlertDialog、Toast 均使用 `GlassSurface`；表格、指标卡、版本卡、设置分区保持实色。
 
 验证结果：`npm run build` 通过；浏览器实测侧栏玻璃 `backdrop-filter` 含 `url(...)`、DOM 中存在 `feDisplacementMap`，场景面板与侧栏矩形逐像素对齐，控制台无错误。
+
+---
+
+## 13. 追加：自制定安装器与卸载流程
+
+- `installer/` 是独立 Tauri 应用，嵌入主程序与 199KB 的 `Uninstall.exe`，提供液态玻璃安装界面、目录选择、进度与完成页。
+- 安装写入 `obsidian-db.exe`、`Uninstall.exe`、`install.json`，创建桌面/开始菜单快捷方式，并注册 `HKCU` 卸载项。
+- 主程序新增 `--uninstall` 模式与「设置 → 卸载应用」入口；卸载面板支持**保留数据库数据**或**确认后连同数据目录删除**。
+- 清理由独立 PowerShell 进程在应用退出后执行：删除快捷方式、注册表、安装目录；数据目录仅在存在 `metadata/launcher.db` 或 `instances` 标记时删除，避免误删任意目录。
+- `Uninstall.exe` 只是入口：它启动 `obsidian-db.exe --uninstall`；若主程序已在运行，单实例回调会把现有窗口切换到卸载界面并缩放到 820×640。
+- 已验证：自定义目录安装、保留数据卸载、删除数据卸载、运行中 `Uninstall.exe` 切换界面；保留/删除两种路径均正确清理安装目录与注册表。
+- 发布：`installer/build.ps1` 产出 `release/Obsidian-DB-Setup-0.1.0.exe` + SHA-256。

@@ -117,6 +117,15 @@ export interface QueryResult {
   kind: 'table' | 'message';
 }
 
+export interface UninstallInfo {
+  installDir: string;
+  installBytes: number;
+  dataRoot: string;
+  dataBytes: number;
+  dataExists: boolean;
+  version: string;
+}
+
 export interface DashboardData {
   instances: DbInstance[];
   versions: VersionInfo[];

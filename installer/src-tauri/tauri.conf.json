@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Obsidian DB Setup",
+  "version": "0.1.0",
+  "identifier": "com.obsidian.db.setup",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1421",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{
+      "title": "Obsidian DB 安装程序",
+      "width": 820,
+      "height": 600,
+      "minWidth": 820,
+      "minHeight": 600,
+      "maxWidth": 820,
+      "maxHeight": 600,
+      "resizable": false,
+      "decorations": false,
+      "shadow": true,
+      "center": true,
+      "theme": "Light"
+    }],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

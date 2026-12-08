@@ -1,0 +1,13 @@
+[package]
+name = "obsidian-db-uninstaller"
+version = "0.1.0"
+description = "Obsidian DB 卸载入口"
+edition = "2021"
+rust-version = "1.85"
+
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+strip = true
+codegen-units = 1

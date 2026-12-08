@@ -12,13 +12,21 @@ mod ports;
 mod process;
 mod state;
 mod store;
+mod uninstall;
 
 use models::{
     AppSettings, CreateInstanceInput, DashboardData, ImportInstanceInput, LogTail, QueryResult,
-    StorageUsage,
+    StorageUsage, UninstallInfo,
 };
 use state::AppState;
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
@@ -27,6 +35,9 @@ use tauri::{
 use tauri_plugin_dialog::DialogExt;
 
 type Result<T> = std::result::Result<T, String>;
+
+struct UninstallMode(AtomicBool);
+
 fn error(error: anyhow::Error) -> String {
     format!("{error:#}")
 }
@@ -243,24 +254,156 @@ async fn stop_all_instances(app: AppHandle, state: State<'_, Arc<AppState>>) -> 
     Ok(())
 }
 
+#[tauri::command]
+fn startup_mode() -> String {
+    if std::env::args().any(|argument| argument == "--uninstall") {
+        "uninstall".into()
+    } else {
+        "normal".into()
+    }
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+fn install_directory() -> Result<PathBuf> {
+    let exe = std::env::current_exe().map_err(|error| format!("无法定位当前程序：{error}"))?;
+    let directory = exe
+        .parent()
+        .ok_or_else(|| "无法定位安装目录".to_string())?
+        .to_path_buf();
+    if !directory.join("install.json").is_file() {
+        return Err("当前不是通过安装程序安装的版本，无法卸载".into());
+    }
+    Ok(directory)
+}
+
+#[tauri::command]
+async fn uninstall_info(state: State<'_, Arc<AppState>>) -> Result<UninstallInfo> {
+    let install_dir = install_directory()?;
+    let data_root = state.data_root().map_err(error)?;
+
+    let install_path = install_dir.clone();
+    let data_path = data_root.clone();
+    let (install_bytes, data_bytes) = tauri::async_runtime::spawn_blocking(move || {
+        (
+            state::directory_size(&install_path),
+            if data_path.exists() {
+                state::directory_size(&data_path)
+            } else {
+                0
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("统计目录大小失败：{error}"))?;
+
+    Ok(UninstallInfo {
+        install_dir: install_dir.display().to_string(),
+        install_bytes,
+        data_root: data_root.display().to_string(),
+        data_bytes,
+        data_exists: data_root.exists(),
+        version: env!("CARGO_PKG_VERSION").into(),
+    })
+}
+
+#[tauri::command]
+async fn uninstall(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    delete_data: bool,
+) -> Result<()> {
+    let install_dir = install_directory()?;
+    let data_root = state.data_root().map_err(error)?;
+    state.inner().clone().stop_all().await;
+    uninstall::schedule(&install_dir, &data_root, delete_data).map_err(error)?;
+
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        handle.exit(0);
+    });
+    Ok(())
+}
+
 use tauri::Emitter;
 
-fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .init();
-    let root = std::env::var_os("OBSIDIAN_DATA_ROOT")
+fn default_data_root() -> PathBuf {
+    std::env::var_os("OBSIDIAN_DATA_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             let base = std::env::var_os("LOCALAPPDATA")
                 .map(PathBuf::from)
                 .unwrap_or_else(std::env::temp_dir);
             base.join("ObsidianDB").join("Data")
-        });
+        })
+}
+
+fn silent_uninstall(args: &[String]) {
+    let delete_data = args.iter().any(|argument| argument == "--delete-data");
+    let data_argument = args
+        .iter()
+        .position(|argument| argument == "--data-root")
+        .and_then(|index| args.get(index + 1))
+        .cloned();
+
+    let install_dir = match install_directory() {
+        Ok(directory) => directory,
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+    };
+    let root = data_argument.map(PathBuf::from).unwrap_or_else(default_data_root);
+    let state = match AppState::new(root.clone()) {
+        Ok(state) => Arc::new(state),
+        Err(error) => {
+            eprintln!("{error:#}");
+            std::process::exit(1);
+        }
+    };
+    let data_root = state.data_root().unwrap_or(root);
+    tauri::async_runtime::block_on(state.stop_all());
+
+    match uninstall::schedule(&install_dir, &data_root, delete_data) {
+        Ok(()) => std::process::exit(0),
+        Err(error) => {
+            eprintln!("{error:#}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|argument| argument == "--uninstall-silent") {
+        silent_uninstall(&args);
+        return;
+    }
+    let uninstall_mode = args.iter().any(|argument| argument == "--uninstall");
+
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .init();
+    let root = default_data_root();
     let state = Arc::new(AppState::new(root).expect("无法初始化本地数据目录"));
     let exit_state = state.clone();
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if argv.iter().any(|argument| argument == "--uninstall") {
+                if let Some(mode) = app.try_state::<UninstallMode>() {
+                    mode.0.store(true, Ordering::Relaxed);
+                }
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_size(tauri::LogicalSize::new(820.0, 640.0));
+                    let _ = window.center();
+                    let _ = window.set_title("卸载 Obsidian DB");
+                }
+                let _ = app.emit("show-uninstall", ());
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
@@ -269,34 +412,53 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .manage(UninstallMode(AtomicBool::new(uninstall_mode)))
         .manage(state)
-        .setup(|app| {
-            let show = MenuItem::with_id(app, "show", "打开工作台", true, None::<&str>)?;
-            let stop = MenuItem::with_id(app, "stop", "停止全部实例", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &stop, &quit])?;
-            let mut tray = TrayIconBuilder::with_id("main-tray")
-                .menu(&menu)
-                .tooltip("Obsidian DB · 本地数据库工作台")
-                .show_menu_on_left_click(false);
-            if let Some(icon) = app.default_window_icon() {
-                tray = tray.icon(icon.clone());
+        .setup(move |app| {
+            if uninstall_mode {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_size(tauri::LogicalSize::new(820.0, 640.0));
+                    let _ = window.center();
+                    let _ = window.set_title("卸载 Obsidian DB");
+                }
+            } else {
+                let show = MenuItem::with_id(app, "show", "打开工作台", true, None::<&str>)?;
+                let stop = MenuItem::with_id(app, "stop", "停止全部实例", true, None::<&str>)?;
+                let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&show, &stop, &quit])?;
+                let mut tray = TrayIconBuilder::with_id("main-tray")
+                    .menu(&menu)
+                    .tooltip("Obsidian DB · 本地数据库工作台")
+                    .show_menu_on_left_click(false);
+                if let Some(icon) = app.default_window_icon() {
+                    tray = tray.icon(icon.clone());
+                }
+                tray.build(app)?;
+
+                let resume_state = app.state::<Arc<AppState>>().inner().clone();
+                let resume_app = app.handle().clone();
+                let ids = resume_state.take_resume();
+                if !ids.is_empty() {
+                    tauri::async_runtime::spawn(async move {
+                        for id in ids {
+                            let _ = resume_state.clone().start(resume_app.clone(), id).await;
+                        }
+                    });
+                }
             }
-            tray.build(app)?;
-            let resume_state = app.state::<Arc<AppState>>().inner().clone();
-            let resume_app = app.handle().clone();
-            let ids = resume_state.take_resume();
-            if !ids.is_empty() {
-                tauri::async_runtime::spawn(async move {
-                    for id in ids {
-                        let _ = resume_state.clone().start(resume_app.clone(), id).await;
-                    }
-                });
-            }
+
             if let Some(window) = app.get_webview_window("main") {
                 let app_handle = app.handle().clone();
                 window.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
+                        let uninstall = app_handle
+                            .state::<UninstallMode>()
+                            .0
+                            .load(Ordering::Relaxed);
+                        if uninstall {
+                            app_handle.exit(0);
+                            return;
+                        }
                         let minimize = app_handle
                             .state::<Arc<AppState>>()
                             .dashboard()
@@ -380,7 +542,11 @@ fn main() {
             storage_usage,
             reveal_password,
             run_console,
-            stop_all_instances
+            stop_all_instances,
+            startup_mode,
+            uninstall_info,
+            uninstall,
+            quit_app
         ])
         .build(tauri::generate_context!())
         .expect("无法启动 Obsidian DB")

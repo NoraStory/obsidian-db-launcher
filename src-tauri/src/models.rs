@@ -170,3 +170,14 @@ pub struct QueryResult {
     pub message: Option<String>,
     pub kind: String,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallInfo {
+    pub install_dir: String,
+    pub install_bytes: u64,
+    pub data_root: String,
+    pub data_bytes: u64,
+    pub data_exists: bool,
+    pub version: String,
+}

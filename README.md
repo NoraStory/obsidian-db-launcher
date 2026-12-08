@@ -65,6 +65,19 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 - **动效**：参考 [Motion Prompt](https://showheyohtaki.github.io/motion-prompt/)（MIT）的 #007 数字滚动、#022 扫光、#056 Toast、#057 Tabs、#060 分段控件、#069 骨架屏、#071 角标、#079 滚动进度、#081 悬浮抬升、#084 磁吸按钮、#092 页面转场，并针对桌面工具收敛了幅度。
 - **材质参考**：[Apple Human Interface Guidelines · Materials](https://developer.apple.com/design/human-interface-guidelines/materials)。
 
+## 安装
+
+从 [Releases](../../releases) 下载 `Obsidian-DB-Setup-0.1.0.exe`，双击运行。安装器使用与主程序一致的液态玻璃界面，可以选择安装目录和是否创建桌面快捷方式。
+
+- 默认安装目录：`%LOCALAPPDATA%\Programs\Obsidian DB`
+- 安装内容：`obsidian-db.exe`、`Uninstall.exe`、`install.json`
+- 创建开始菜单快捷方式，并在 `HKCU` 写入卸载项
+- 数据库数据默认位于 `%LOCALAPPDATA%\ObsidianDB\Data`
+
+卸载有三个入口：Windows「设置 → 应用 → Obsidian DB」、安装目录中的 `Uninstall.exe`、应用内「设置 → 卸载应用」。卸载时可以选择保留数据库数据，或勾选确认后连同数据目录一起删除。
+
+安装包未做代码签名，首次运行可能出现 Windows SmartScreen 提示；请核对 Release 页面提供的 SHA-256。
+
 ## 使用
 
 ### 环境要求
@@ -137,6 +150,16 @@ npm run tauri build
 
 NSIS 安装包输出到 `src-tauri/target/release/bundle/nsis/`。
 
+### 自制定安装器
+
+`installer/` 是一个独立的 Tauri 安装器，会嵌入主程序与独立卸载入口，支持选择安装目录、创建快捷方式，并注册 `Uninstall.exe`。构建：
+
+```powershell
+.\installer\build.ps1
+```
+
+产物位于 `release/Obsidian-DB-Setup-0.1.0.exe`，同时生成 `.sha256` 校验文件。安装器的独立构建流程为：主程序 release → `installer/uninstaller` 卸载入口 → 安装器前端 → 安装器可执行文件。
+
 ## 检查与测试
 
 ```powershell
@@ -152,7 +175,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
 ## 当前边界
 
-当前查询台支持 MySQL、PostgreSQL 与 Redis；MongoDB 暂不支持内置命令控制台，请复制连接串在 mongosh 或 Compass 中使用。跨大版本原地升级、局域网访问、代码签名与自动更新仍不在范围内。备份恢复要求使用相同版本的数据库运行时。
+当前查询台支持 MySQL、PostgreSQL 与 Redis；MongoDB 暂不支持内置命令控制台，请复制连接串在 mongosh 或 Compass 中使用。跨大版本原地升级、局域网访问、代码签名与自动更新仍不在范围内。备份恢复要求使用相同版本的数据库运行时。自制定安装器与主程序均未签名，公开分发前应配置代码签名以避免 SmartScreen 提示。
 
 ## 技术栈
 

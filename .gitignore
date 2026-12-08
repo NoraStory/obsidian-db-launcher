@@ -8,3 +8,9 @@ src-tauri/target/
 .env
 .env.*
 !.env.example
+
+# 自制定安装器
+installer/src-tauri/target/
+installer/src-tauri/gen/
+installer/uninstaller/target/
+release/
