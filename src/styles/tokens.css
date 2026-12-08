@@ -1,33 +1,69 @@
 :root {
-  color-scheme: dark;
-  --bg: #0b0c0e;
-  --surface: #111315;
-  --surface-2: #16191c;
-  --surface-3: #1c2024;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --text: #e7e9ec;
-  --text-2: #a6adb5;
-  --text-3: #6f777f;
-  --accent: #4fd1b0;
-  --accent-strong: #7ee0c6;
-  --accent-fg: #062019;
-  --accent-soft: rgba(79, 209, 176, 0.12);
-  --success: #4ade80;
-  --warning: #f0b46a;
-  --danger: #f2777a;
-  --danger-soft: rgba(242, 119, 122, 0.12);
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  color-scheme: light;
+
+  /* 液态玻璃 · 色彩 */
+  --paper: #f3f2ed;
+  --scene: #25414a;
+  --mist: #e4efeb;
+  --glint: rgba(255, 255, 255, 0.72);
+
+  --surface: #fcfcfa;
+  --surface-2: #f6f6f1;
+  --surface-3: #ecedea;
+  --surface-glass: rgba(239, 245, 242, 0.78);
+
+  --text: #202929;
+  --text-2: #4b5755;
+  --text-3: #5f6b69;
+
+  --border: rgba(32, 41, 41, 0.12);
+  --border-strong: rgba(32, 41, 41, 0.22);
+
+  --accent: #557b79;
+  --accent-strong: #3f6664;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(85, 123, 121, 0.12);
+  --focus: #557b79;
+
+  --success: #3f7d63;
+  --warning: #a9762f;
+  --danger: #b2544d;
+  --danger-soft: rgba(178, 84, 77, 0.1);
+
+  /* 字体 */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
   --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, monospace;
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --dur-fast: 120ms;
+
+  /* 字号 */
+  --text-display: 56px;
+  --text-heading-lg: 40px;
+  --text-heading: 28px;
+  --text-subheading: 20px;
+  --text-body-lg: 16px;
+  --text-body: 14px;
+  --text-label: 12px;
+
+  /* 间距与布局 */
+  --space: 8px;
+  --page-max: 1120px;
+  --sidebar-w: 236px;
+  --topbar-h: 72px;
+  --statusbar-h: 30px;
+
+  /* 圆角 */
+  --radius-sm: 12px;
+  --radius: 24px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+
+  /* 动效 */
+  --dur-fast: 110ms;
   --dur: 180ms;
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(0, 0, 0, 0.24);
-  --shadow-2: 0 24px 80px rgba(0, 0, 0, 0.55);
-  --sidebar-w: 228px;
-  --topbar-h: 56px;
-  --statusbar-h: 26px;
+  --dur-settle: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 阴影 */
+  --shadow-1: 0 1px 2px rgba(19, 37, 41, 0.05), 0 8px 24px rgba(19, 37, 41, 0.08);
+  --shadow-2: 0 16px 40px rgba(19, 37, 41, 0.18);
+  --shadow-glass: 0 8px 24px rgba(19, 37, 41, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }

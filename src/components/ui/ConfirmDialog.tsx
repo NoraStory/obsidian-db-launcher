@@ -1,5 +1,6 @@
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { Button } from './Button';
+import { GlassSurface } from './GlassSurface';
 
 interface Props {
   open: boolean;
@@ -25,6 +26,7 @@ export function ConfirmDialog({
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="overlay" />
         <AlertDialog.Content className="dialog dialog--sm">
+          <GlassSurface radius={28} bezel={18} blur={12} variant="tint" />
           <div className="dialog-head">
             <div>
               <AlertDialog.Title asChild>

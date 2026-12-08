@@ -126,8 +126,8 @@ export interface DashboardData {
 }
 
 export const DB_META: Record<DatabaseKind, { name: string; short: string; defaultPort: number; color: string }> = {
-  mysql: { name: 'MySQL', short: 'MY', defaultPort: 3306, color: '#5bbce8' },
-  postgres: { name: 'PostgreSQL', short: 'PG', defaultPort: 5432, color: '#79a9d1' },
-  mongodb: { name: 'MongoDB', short: 'MG', defaultPort: 27017, color: '#77c793' },
-  redis: { name: 'Redis', short: 'RD', defaultPort: 6379, color: '#e4826d' },
+  mysql: { name: 'MySQL', short: 'MY', defaultPort: 3306, color: '#2f6c8c' },
+  postgres: { name: 'PostgreSQL', short: 'PG', defaultPort: 5432, color: '#3c6b8e' },
+  mongodb: { name: 'MongoDB', short: 'MG', defaultPort: 27017, color: '#3f7a52' },
+  redis: { name: 'Redis', short: 'RD', defaultPort: 6379, color: '#a85a45' },
 };

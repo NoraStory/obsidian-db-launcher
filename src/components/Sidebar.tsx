@@ -7,8 +7,9 @@ import {
   Plus,
   Stack,
 } from '@phosphor-icons/react';
+import { motion } from 'motion/react';
 import type { Page } from '../types';
-import { Button } from './ui';
+import { Button, GlassSurface } from './ui';
 
 interface Props {
   page: Page;
@@ -28,6 +29,8 @@ const nav: { id: Page; label: string; icon: typeof GridFour }[] = [
 export function Sidebar({ page, onPage, onCreate, running, activeDownloads }: Props) {
   return (
     <aside className="sidebar">
+      <GlassSurface radius={28} bezel={20} blur={3} variant="clear" />
+      <div className="sidebar-inner">
       <div className="brand">
         <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
         <span className="brand-copy">
@@ -59,6 +62,13 @@ export function Sidebar({ page, onPage, onCreate, running, activeDownloads }: Pr
             aria-current={page === id ? 'page' : undefined}
             onClick={() => onPage(id)}
           >
+            {page === id ? (
+              <motion.span
+                layoutId="nav-pill"
+                className="nav-pill"
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+              />
+            ) : null}
             <Icon size={17} weight="light" />
             <span>{label}</span>
             {id === 'instances' && running > 0 ? <b className="nav-badge">{running}</b> : null}
@@ -71,6 +81,13 @@ export function Sidebar({ page, onPage, onCreate, running, activeDownloads }: Pr
           aria-current={page === 'settings' ? 'page' : undefined}
           onClick={() => onPage('settings')}
         >
+          {page === 'settings' ? (
+            <motion.span
+              layoutId="nav-pill"
+              className="nav-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            />
+          ) : null}
           <GearSix size={17} weight="light" />
           <span>设置</span>
         </button>
@@ -85,6 +102,7 @@ export function Sidebar({ page, onPage, onCreate, running, activeDownloads }: Pr
           <span>OBSIDIAN ENGINE</span>
           <span>v0.1.0</span>
         </div>
+      </div>
       </div>
     </aside>
   );

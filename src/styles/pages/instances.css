@@ -4,11 +4,11 @@
     align-items: center;
     gap: 10px;
     margin-bottom: 10px;
-    padding: 8px 12px;
-    border: 1px solid rgba(79, 209, 176, 0.25);
-    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    border: 1px solid rgba(85, 123, 121, 0.28);
+    border-radius: 16px;
     background: var(--accent-soft);
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .batch-bar b {
@@ -64,8 +64,8 @@
   }
 
   .inst-actions .icon-btn {
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
   }
 
   .selection-count {

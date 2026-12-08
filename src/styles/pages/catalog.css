@@ -8,10 +8,11 @@
   .version-card {
     display: flex;
     flex-direction: column;
-    padding: 16px;
+    padding: 24px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
+    box-shadow: var(--shadow-1);
     transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out),
       border-color 0.3s var(--ease-out);
   }
@@ -19,7 +20,7 @@
   .version-card:hover {
     transform: translateY(-3px);
     border-color: var(--border-strong);
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
+    box-shadow: 0 16px 32px rgba(19, 37, 41, 0.14);
   }
 
   .version-head {

@@ -1,5 +1,6 @@
 import { CheckCircle, WarningCircle } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
+import { GlassSurface } from './GlassSurface';
 
 export interface ToastMessage {
   text: string;
@@ -19,6 +20,7 @@ export function ToastLayer({ toast }: { toast?: ToastMessage }) {
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
+            <GlassSurface radius={20} bezel={12} blur={12} variant="tint" />
             {toast.error ? <WarningCircle size={18} /> : <CheckCircle size={18} />}
             <span>{toast.text}</span>
             <i className="toast-timer" aria-hidden="true" />

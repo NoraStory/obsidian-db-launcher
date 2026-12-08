@@ -14,6 +14,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useMemo, useState } from 'react';
 import type { DbInstance, Page } from '../types';
 import { DB_META } from '../types';
+import { GlassSurface } from './ui';
 
 interface Props {
   open: boolean;
@@ -127,6 +128,7 @@ export function CommandPalette({
           <RadixDialog.Overlay className="overlay" />
           <RadixDialog.Content className="palette" aria-describedby={undefined} onKeyDown={onKeyDown}>
             <RadixDialog.Title className="sr-only">命令面板</RadixDialog.Title>
+            <GlassSurface radius={28} bezel={18} blur={12} variant="tint" />
             <div className="palette-input">
               <MagnifyingGlass size={17} weight="light" />
               <input

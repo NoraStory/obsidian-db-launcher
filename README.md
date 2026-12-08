@@ -15,7 +15,7 @@
 
 <br>
 
-<p>深色专业界面 · 实例批量管理 · 连接信息 · 实时日志 · SQL 查询台</p>
+<p>液态玻璃界面 · 实例批量管理 · 连接信息 · 实时日志 · SQL 查询台</p>
 
 </div>
 
@@ -37,7 +37,7 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 | 查询台 | MySQL / PostgreSQL SQL 执行、Redis 命令执行、结果表格与历史记录 |
 | 备份迁移 | 停止后导出、逐文件 SHA-256 校验、恢复为新实例 |
 | 运行状态 | 健康检查、进程恢复、系统托盘、真实内存与磁盘统计 |
-| 界面 | 深色专业界面、命令面板（Ctrl K）、减少动态效果模式 |
+| 界面 | 液态玻璃界面（SVG 边缘折射）、命令面板（Ctrl K）、减少动态效果与减少透明度适配 |
 
 ### 下载与运行
 
@@ -56,11 +56,14 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 
 ## 界面
 
+界面采用 Apple HIG 材质思路的液态玻璃：暖纸色画布、悬浮玻璃侧栏、玻璃搜索和临时浮层；正文、表格与复杂信息保留在稳定的实色阅读卡上。在 Chromium / WebView2 中，玻璃表面通过 SVG `feDisplacementMap` 对背景做真实的边缘弯折，而不是只输出模糊；不支持实时折射的环境会退化为磨砂表面 + 一像素定向高光。玻璃控件按下约 110ms 轻压、释放约 420ms 回弹，并遵循「减少动态效果」与「减少透明度」。
+
 - **工作台**：真实的实例数、运行数、内存与数据目录占用；运行中实例列表与存储构成。
 - **数据库实例**：按名称、端口或版本搜索，按类型与状态筛选，支持批量启动、停止和删除。
 - **实例详情**：概览、连接、日志、查询台、设置五个页签。连接页可复制 URI / JDBC / CLI / 环境变量，并按需查看密码与二维码。
 - **通知中心与命令面板**：`Ctrl K` 搜索实例、页面与操作；实例异常和下载失败集中提醒。
 - **动效**：参考 [Motion Prompt](https://showheyohtaki.github.io/motion-prompt/)（MIT）的 #007 数字滚动、#022 扫光、#056 Toast、#057 Tabs、#060 分段控件、#069 骨架屏、#071 角标、#079 滚动进度、#081 悬浮抬升、#084 磁吸按钮、#092 页面转场，并针对桌面工具收敛了幅度。
+- **材质参考**：[Apple Human Interface Guidelines · Materials](https://developer.apple.com/design/human-interface-guidelines/materials)。
 
 ## 使用
 
@@ -153,7 +156,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
 ## 技术栈
 
-Tauri 2 · Rust · React 19 · TypeScript · SQLite · Motion
+Tauri 2 · Rust · React 19 · TypeScript · SQLite · Motion · SVG 折射
 
 ## 许可证
 

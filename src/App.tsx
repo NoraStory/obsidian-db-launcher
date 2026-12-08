@@ -12,7 +12,7 @@ import { Instances } from './components/Instances';
 import { NotificationCenter } from './components/NotificationCenter';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
-import { Button, Magnetic, ToastLayer } from './components/ui';
+import { Button, GlassSurface, Magnetic, ToastLayer } from './components/ui';
 import type { ToastMessage } from './components/ui';
 import { api, isDesktop, onDashboardChanged } from './lib/api';
 import type { AppSettings, DashboardData, InstanceTab, Page } from './types';
@@ -163,6 +163,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={data.settings.reducedEffects ? 'always' : 'user'}>
     <div className={`app-shell ${data.settings.reducedEffects ? 'reduced-effects' : ''}`}>
+      <div className="scene" aria-hidden="true">
+        <div className="scene-deep" />
+        <div className="scene-glow" />
+        <div className="scene-grid" />
+      </div>
       <Sidebar
         page={page}
         onPage={setPage}
@@ -179,9 +184,10 @@ export default function App() {
             <strong>{TITLES[page]}</strong>
           </div>
           <div className="topbar-actions">
-            <button className="search-input search-trigger" onClick={() => setPaletteOpen(true)} aria-label="打开命令面板">
-              <MagnifyingGlass size={15} weight="light" />
-              <span style={{ flex: 1, textAlign: 'left', fontSize: 12 }}>快速查找</span>
+            <button className="search-trigger" onClick={() => setPaletteOpen(true)} aria-label="打开命令面板">
+              <GlassSurface radius={999} bezel={10} blur={10} variant="tint" />
+              <MagnifyingGlass size={16} weight="light" />
+              <span style={{ flex: 1, textAlign: 'left', fontSize: 13 }}>快速查找</span>
               <span className="kbd">Ctrl K</span>
             </button>
             <NotificationCenter
@@ -194,7 +200,7 @@ export default function App() {
               onOpenDownloads={() => setPage('downloads')}
             />
             <Magnetic>
-              <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => openCreate()}>
+              <Button variant="primary" icon={<Plus size={15} />} onClick={() => openCreate()}>
                 新建实例
               </Button>
             </Magnetic>

@@ -3,6 +3,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { DbInstance, DownloadTask, InstanceTab } from '../types';
+import { GlassSurface } from './ui';
 
 interface Props {
   instances: DbInstance[];
@@ -93,6 +94,7 @@ export function NotificationCenter({ instances, downloads, onOpenInstance, onRet
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button className="icon-btn notif-trigger" aria-label={`通知中心，${notices.length} 项待处理`}>
+          <GlassSurface radius={999} bezel={8} blur={8} variant="tint" />
           <Bell size={18} weight="light" />
           {notices.length > 0 ? (
             <motion.b
@@ -109,6 +111,7 @@ export function NotificationCenter({ instances, downloads, onOpenInstance, onRet
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="popover" sideOffset={8} align="end">
+          <GlassSurface radius={28} bezel={16} blur={12} variant="tint" />
           <div className="popover-head">
             <span>通知中心</span>
             <span className="muted" style={{ fontSize: 11 }}>{notices.length} 项待处理</span>

@@ -14,9 +14,9 @@
   body {
     margin: 0;
     overflow: hidden;
-    background: var(--bg);
+    background: var(--paper);
     color: var(--text);
-    font: 400 13px/1.5 var(--font-ui);
+    font: 400 14px/1.55 var(--font-ui);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -54,13 +54,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: rgba(79, 209, 176, 0.26);
-    color: #fff;
+    background: rgba(85, 123, 121, 0.22);
+    color: var(--text);
   }
 
   ::-webkit-scrollbar {
@@ -69,14 +69,14 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #2a2f34;
+    background: #c9cbc4;
     border-radius: 8px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #3a4147;
+    background: #b3b6ae;
     background-clip: padding-box;
   }
 

@@ -1,0 +1,83 @@
+@layer components {
+  .glass-filter {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .glass-surface {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+    border: 1px solid transparent;
+    transition: opacity var(--dur) var(--ease-out);
+  }
+
+  .glass-surface--clear {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.42);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .glass-surface--clear::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.32),
+      rgba(255, 255, 255, 0.04) 32%,
+      transparent 60%
+    );
+    mix-blend-mode: screen;
+  }
+
+  .glass-surface--tint {
+    background: rgba(239, 245, 242, 0.78);
+    border-color: rgba(32, 41, 41, 0.12);
+    box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  }
+
+  .glass-surface--tint::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.5),
+      rgba(255, 255, 255, 0.08) 36%,
+      transparent 62%
+    );
+  }
+
+  .glass-surface--ink {
+    background: rgba(20, 32, 36, 0.52);
+    border-color: rgba(255, 255, 255, 0.22);
+    box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  .glass-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 减少透明度：回退为稳定实色表面，保持可读 */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-surface {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: var(--surface) !important;
+      border-color: var(--border) !important;
+    }
+
+    .glass-surface--ink {
+      background: var(--text) !important;
+    }
+  }
+}

@@ -340,3 +340,17 @@ src/styles/pages/{dashboard,instances,catalog,downloads,settings,console}.css
 | #092 | Page transition | 页面内容横向擦除转场 |
 
 实现约束：统一通过 `MotionConfig` 的 `reducedMotion` 跟随系统偏好与「减少视觉特效」开关；不新增动效依赖（沿用 `motion`）。
+
+---
+
+## 12. 最终视觉方向：液态玻璃（覆盖 3.1 的深色方案）
+
+用户后续提供了 Apple HIG Materials 风格的液态玻璃规范，视觉方向从「克制深色」调整为「暖纸色 + 悬浮玻璃 + 实色阅读卡」，第 3.1 节中关于深色玻璃的方案以本节为准。
+
+- **色彩**：纸张 `#F3F2ED`、墨色 `#202929`、深海场景 `#25414A`、薄雾 `#E4EFEB`、焦点鼠尾草 `#557B79`。
+- **层级**：场景层（深海面板 + 细网格 + 柔光）→ 悬浮玻璃侧栏 / 搜索 / 临时浮层 → 实色阅读卡（`#FCFCFA`，24px 圆角，24px 内边距）。
+- **真实折射**：`src/components/ui/GlassSurface.tsx` + `src/lib/glass.ts` 生成 SDF 圆角位移图，通过 `feImage` + `feDisplacementMap` 在 `backdrop-filter` 中产生边缘弯折；中心平坦，边缘带宽可配；不支持的浏览器退化为磨砂 + 一像素高光。
+- **交互**：玻璃控件按下 110ms 压缩到 `scale(.96)`，释放 420ms 回弹；侧栏选中片与分段控件使用 `layoutId` 滑动；遵循 `prefers-reduced-transparency` 与 `prefers-reduced-motion`。
+- **落地位置**：侧栏（clear）、顶部搜索（tint）、通知按钮 / 通知弹层、命令面板、弹窗、AlertDialog、Toast 均使用 `GlassSurface`；表格、指标卡、版本卡、设置分区保持实色。
+
+验证结果：`npm run build` 通过；浏览器实测侧栏玻璃 `backdrop-filter` 含 `url(...)`、DOM 中存在 `feDisplacementMap`，场景面板与侧栏矩形逐像素对齐，控制台无错误。

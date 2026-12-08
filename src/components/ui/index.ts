@@ -5,6 +5,7 @@ export type { Column } from './DataTable';
 export { Dialog, DialogClose, DialogTitle } from './Dialog';
 export { EmptyState } from './EmptyState';
 export { Field } from './Field';
+export { GlassSurface } from './GlassSurface';
 export { Magnetic } from './Magnetic';
 export { PageHeader } from './PageHeader';
 export { Segmented } from './Segmented';
