@@ -68,7 +68,6 @@ export function Dashboard({
   return (
     <div className="page">
       <PageHeader
-        eyebrow="本地环境概览"
         title="工作台"
         description="轻量、隔离、随需启停。所有数据库都运行在本机，不注册系统服务。"
         actions={
