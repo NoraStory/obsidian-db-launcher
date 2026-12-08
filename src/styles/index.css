@@ -1,0 +1,18 @@
+/*
+ * 设计令牌与分层样式。
+ * 部分交互与动效参考 Motion Prompt（MIT）：
+ * https://showheyohtaki.github.io/motion-prompt/
+ * 使用编号：#007 #022 #056 #057 #060 #069 #071 #079 #081 #084 #092
+ */
+@layer tokens, base, layout, components, pages;
+
+@import "./tokens.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./components.css";
+@import "./pages/dashboard.css";
+@import "./pages/instances.css";
+@import "./pages/catalog.css";
+@import "./pages/downloads.css";
+@import "./pages/settings.css";
+@import "./pages/console.css";

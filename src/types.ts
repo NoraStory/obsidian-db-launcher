@@ -1,6 +1,9 @@
 export type DatabaseKind = 'mysql' | 'postgres' | 'mongodb' | 'redis';
 export type InstanceStatus = 'stopped' | 'installing' | 'starting' | 'running' | 'stopping' | 'error';
-export type Page = 'overview' | 'catalog' | 'downloads' | 'settings';
+export type Page = 'overview' | 'instances' | 'catalog' | 'downloads' | 'settings';
+export type InstanceTab = 'overview' | 'connection' | 'logs' | 'console' | 'settings';
+export type LogSource = 'server' | 'launcher';
+export type ConnectionFormat = 'uri' | 'jdbc' | 'cli' | 'env';
 
 export interface VersionInfo {
   id: string;
@@ -20,6 +23,7 @@ export interface DbInstance {
   name: string;
   kind: DatabaseKind;
   version: string;
+  runtimeId: string;
   port: number;
   username: string;
   status: InstanceStatus;
@@ -77,6 +81,42 @@ export interface ImportInstanceInput {
   port: number;
   password: string;
 }
+
+export interface LogTail {
+  content: string;
+  size: number;
+}
+
+export interface InstanceUsage {
+  id: string;
+  name: string;
+  bytes: number;
+}
+
+export interface StorageUsage {
+  dataRoot: string;
+  total: number;
+  runtimes: number;
+  instances: number;
+  downloads: number;
+  metadata: number;
+  instanceBytes: InstanceUsage[];
+  runtimeCount: number;
+  instanceCount: number;
+  diskTotal: number;
+  diskFree: number;
+}
+
+export interface QueryResult {
+  columns: string[];
+  rows: string[][];
+  affected: number | null;
+  elapsedMs: number;
+  truncated: boolean;
+  message: string | null;
+  kind: 'table' | 'message';
+}
+
 export interface DashboardData {
   instances: DbInstance[];
   versions: VersionInfo[];

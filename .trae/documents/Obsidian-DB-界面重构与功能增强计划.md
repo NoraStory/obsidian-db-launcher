@@ -318,3 +318,25 @@ src/styles/pages/{dashboard,instances,catalog,downloads,settings,console}.css
 - 修改：`App.tsx`、`Sidebar.tsx`、`Dashboard.tsx`、`Catalog.tsx`、`Downloads.tsx`、`Settings.tsx`、`types.ts`、`lib/api.ts`、`lib/demo.ts`、`src-tauri/src/{main.rs,models.rs,process.rs,Cargo.toml}`、`package.json`、`README.md`。
 - 删除：`src/styles.css`（内容迁移）、`src-tauri/src/state.rs`（拆分）、三个死依赖。
 - 文档：README 功能表/截图/边界/路线图与实现一致。
+
+---
+
+## 11. 追加：Motion Prompt 动效更新（用户后续要求）
+
+在原有重构基础上，接入 [Motion Prompt](https://showheyohtaki.github.io/motion-prompt/)（MIT）中适合桌面工具的 11 个效果，并收敛幅度：
+
+| 编号 | 效果 | 落地位置 |
+| --- | --- | --- |
+| #007 | Count-up | 工作台实例数、运行数、内存、数据目录占用 |
+| #022 | Light sweep | 主按钮悬停扫光 |
+| #056 | Toast | 右下角滑入 + 倒计时条 |
+| #057 | Tabs | 实例详情页签滑动下划线 |
+| #060 | Segmented | 类型/状态筛选滑动高亮块 |
+| #069 | Skeleton | 存储统计骨架屏 |
+| #071 | Badge | 通知中心角标弹入计数 |
+| #079 | Scroll progress | 主内容区顶部 2px 进度线 |
+| #081 | Hover lift | 指标卡、实例卡、版本卡上浮与阴影 |
+| #084 | Magnetic button | 顶栏「新建实例」轻微磁吸 |
+| #092 | Page transition | 页面内容横向擦除转场 |
+
+实现约束：统一通过 `MotionConfig` 的 `reducedMotion` 跟随系统偏好与「减少视觉特效」开关；不新增动效依赖（沿用 `motion`）。

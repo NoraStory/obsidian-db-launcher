@@ -15,7 +15,7 @@
 
 <br>
 
-<img src="docs/screenshots/dashboard.png" alt="Obsidian DB 工作台" width="100%">
+<p>深色专业界面 · 实例批量管理 · 连接信息 · 实时日志 · SQL 查询台</p>
 
 </div>
 
@@ -30,12 +30,14 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 | 模块 | 已实现 |
 | --- | --- |
 | 数据库 | MySQL、PostgreSQL、MongoDB，以及 Windows 原生 Redis |
-| 运行时 | 按需下载、多版本共存、断点续传、SHA-256 校验 |
-| 实例 | 创建、启动、停止、修改端口、修改密码、删除 |
+| 运行时 | 按需下载、断点续传、SHA-256 校验（每类当前提供一个维护版本） |
+| 实例 | 创建、启动、停止、修改端口、修改密码、删除；搜索、筛选、批量启停与批量删除 |
+| 连接 | URI / JDBC / CLI / 环境变量一键复制；按需查看密码、连接二维码 |
+| 观测 | 实时日志（来源切换、关键字过滤、自动刷新）、通知中心、诊断包导出 |
+| 查询台 | MySQL / PostgreSQL SQL 执行、Redis 命令执行、结果表格与历史记录 |
 | 备份迁移 | 停止后导出、逐文件 SHA-256 校验、恢复为新实例 |
-| 运行状态 | 健康检查、日志查看、进程恢复、系统托盘 |
-| 数据管理 | 独立实例目录、共享运行时、诊断日志导出 |
-| 界面 | 深色玻璃界面、键盘操作、减少动态效果模式 |
+| 运行状态 | 健康检查、进程恢复、系统托盘、真实内存与磁盘统计 |
+| 界面 | 深色专业界面、命令面板（Ctrl K）、减少动态效果模式 |
 
 ### 下载与运行
 
@@ -54,16 +56,11 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 
 ## 界面
 
-<table>
-  <tr>
-    <td width="58%"><img src="docs/screenshots/catalog.png" alt="数据库目录与运行时管理"></td>
-    <td width="42%"><img src="docs/screenshots/new-instance.png" alt="创建数据库实例"></td>
-  </tr>
-  <tr>
-    <td align="center">数据库目录与运行时管理</td>
-    <td align="center">创建实例</td>
-  </tr>
-</table>
+- **工作台**：真实的实例数、运行数、内存与数据目录占用；运行中实例列表与存储构成。
+- **数据库实例**：按名称、端口或版本搜索，按类型与状态筛选，支持批量启动、停止和删除。
+- **实例详情**：概览、连接、日志、查询台、设置五个页签。连接页可复制 URI / JDBC / CLI / 环境变量，并按需查看密码与二维码。
+- **通知中心与命令面板**：`Ctrl K` 搜索实例、页面与操作；实例异常和下载失败集中提醒。
+- **动效**：参考 [Motion Prompt](https://showheyohtaki.github.io/motion-prompt/)（MIT）的 #007 数字滚动、#022 扫光、#056 Toast、#057 Tabs、#060 分段控件、#069 骨架屏、#071 角标、#079 滚动进度、#081 悬浮抬升、#084 磁吸按钮、#092 页面转场，并针对桌面工具收敛了幅度。
 
 ## 使用
 
@@ -78,7 +75,7 @@ Obsidian DB 把数据库运行时、实例数据、日志和下载缓存放在�
 1. 打开「设置」，选择数据根目录。默认位置为 `%LOCALAPPDATA%\ObsidianDB\Data`。
 2. 在「数据库目录」中下载需要的运行时。
 3. 点击「新建实例」，选择数据库版本，设置名称、端口和密码。
-4. 启动实例后，使用页面显示的地址和端口连接。
+4. 启动实例后，在「连接」页复制 URI、JDBC、CLI 或环境变量到客户端使用。
 
 已有实例后不能直接切换数据根目录，以免旧实例路径失效。关闭主窗口默认进入系统托盘；需要停止全部实例时，请从托盘菜单退出。
 
@@ -148,11 +145,11 @@ cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 ```
 
-真实数据库测试位于 `src-tauri/src/state.rs`，默认忽略。运行这些测试前，需要准备已下载的运行时，并设置 `OBSIDIAN_E2E_ROOT`、`OBSIDIAN_E2E_PASSWORD`、`OBSIDIAN_E2E_NEW_PASSWORD`。请只使用专用测试目录。
+真实数据库测试位于 `src-tauri/src/state/` 的 `e2e_tests` 模块，默认忽略。运行这些测试前，需要准备已下载的运行时，并设置 `OBSIDIAN_E2E_ROOT`、`OBSIDIAN_E2E_PASSWORD`、`OBSIDIAN_E2E_NEW_PASSWORD`。请只使用专用测试目录。
 
 ## 当前边界
 
-当前不包含 SQL 查询台、跨大版本原地升级和局域网访问。备份恢复要求使用相同版本的数据库运行时。公开分发前仍需配置代码签名和签名更新服务；仓库不包含任何私有签名密钥。
+当前查询台支持 MySQL、PostgreSQL 与 Redis；MongoDB 暂不支持内置命令控制台，请复制连接串在 mongosh 或 Compass 中使用。跨大版本原地升级、局域网访问、代码签名与自动更新仍不在范围内。备份恢复要求使用相同版本的数据库运行时。
 
 ## 技术栈
 

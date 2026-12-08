@@ -1,55 +1,378 @@
-import { Bell, CheckCircle, Command, MagnifyingGlass, Plus, WarningCircle } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useState } from 'react';
+import { MagnifyingGlass, Plus } from '@phosphor-icons/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Catalog } from './components/Catalog';
+import { CommandPalette } from './components/CommandPalette';
 import { CreateDialog } from './components/CreateDialog';
 import { Dashboard } from './components/Dashboard';
 import { Downloads } from './components/Downloads';
-import { InstanceDetail } from './components/InstanceDetail';
 import { ImportDialog } from './components/ImportDialog';
+import { InstanceDetail } from './components/instance/InstanceDetail';
+import { Instances } from './components/Instances';
+import { NotificationCenter } from './components/NotificationCenter';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
+import { Button, Magnetic, ToastLayer } from './components/ui';
+import type { ToastMessage } from './components/ui';
 import { api, isDesktop, onDashboardChanged } from './lib/api';
-import type { AppSettings, DashboardData, Page } from './types';
-import './styles.css';
+import type { AppSettings, DashboardData, InstanceTab, Page } from './types';
+import './styles/index.css';
 
-const emptyData: DashboardData = { instances: [], versions: [], downloads: [], settings: { dataRoot: '', downloadSource: 'auto', autoStart: false, minimizeToTray: true, reducedEffects: false }, dataRootBytes: 0 };
-const titles: Record<Page, string> = { overview: '工作台', catalog: '数据库目录', downloads: '下载任务', settings: '设置' };
+const emptyData: DashboardData = {
+  instances: [],
+  versions: [],
+  downloads: [],
+  settings: { dataRoot: '', downloadSource: 'auto', autoStart: false, minimizeToTray: true, reducedEffects: false },
+  dataRootBytes: 0,
+};
+
+const TITLES: Record<Page, string> = {
+  overview: '工作台',
+  instances: '数据库实例',
+  catalog: '数据库目录',
+  downloads: '下载任务',
+  settings: '设置',
+};
 
 export default function App() {
   const [data, setData] = useState<DashboardData>(emptyData);
   const [loading, setLoading] = useState(true);
+  const [connected, setConnected] = useState(true);
   const [page, setPage] = useState<Page>('overview');
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [initialVersion, setInitialVersion] = useState<string>();
-  const [selectedId, setSelectedId] = useState<string>();
-  const [toast, setToast] = useState<{ text: string; error?: boolean }>();
-  const refresh = useCallback(async () => { try { setData(await api.dashboard()); } catch (e) { setToast({ text: String(e), error: true }); } finally { setLoading(false); } }, []);
-  useEffect(() => { refresh(); return onDashboardChanged(refresh); }, [refresh]);
-  useEffect(() => { const handler = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && ['n', 'k'].includes(event.key.toLowerCase())) { event.preventDefault(); if (event.key.toLowerCase() === 'n') openCreate(); else { setPage('catalog'); setTimeout(() => window.dispatchEvent(new Event('obsidian:focus-search')), 0); } } }; window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler); }, []);
-  useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(undefined), 3200); return () => clearTimeout(timer); }, [toast]);
-  function openCreate(versionId?: string) { setInitialVersion(versionId); setCreateOpen(true); }
-  async function action(callback: () => Promise<unknown>, message: string) { try { await callback(); await refresh(); setToast({ text: message }); } catch (e) { setToast({ text: String(e), error: true }); } }
-  const selected = data.instances.find((item) => item.id === selectedId);
-  const running = data.instances.filter((item) => item.status === 'running').length;
-  return <div className={`app-shell ${data.settings.reducedEffects ? 'reduced-effects' : ''}`}>
-    <div className="backdrop-scene" aria-hidden="true"><span className="scene-arch arch-one" /><span className="scene-arch arch-two" /><span className="light-shaft shaft-one" /><span className="light-shaft shaft-two" /></div><div className="ambient ambient-one" /><div className="ambient ambient-two" /><div className="ambient ambient-three" /><div className="noise" />
-    <Sidebar page={page} onPage={setPage} onCreate={() => openCreate()} running={running} />
-    <main className="main-shell">
-      <header className="topbar"><div className="breadcrumb"><span>本地工作区</span><i>/</i><strong>{titles[page]}</strong></div><div className="topbar-actions"><button className="quick-search" onClick={() => { setPage('catalog'); setTimeout(() => window.dispatchEvent(new Event('obsidian:focus-search')), 0); }}><MagnifyingGlass size={16} weight="light" /><span>快速查找</span><kbd>Ctrl K</kbd></button><span className="topbar-divider" /><button className="icon-button notification-button" aria-label="查看下载任务" onClick={() => setPage('downloads')}><Bell size={18} weight="light" />{data.downloads.length > 0 && <i />}</button><button className="header-create" onClick={() => openCreate()}><Plus size={16} />新建实例</button></div></header>
-      <div className="page-scroll">{loading ? <div className="loading-state"><span className="brand-mark large"><i /><i /><i /></span><p>正在连接本地引擎…</p></div> : <AnimatePresence mode="wait" initial={false}>
-        <motion.div className="page-transition" key={page} initial={{ opacity: 0, y: 10, scale: .996 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -5, scale: .998, transition: { duration: .14, ease: 'easeOut' } }} transition={{ duration: .38, ease: [.22, 1, .36, 1] }}>
-          {page === 'overview' && <Dashboard instances={data.instances} dataRoot={data.settings.dataRoot} bytes={data.dataRootBytes} onCreate={() => openCreate()} onStart={(id) => action(() => api.start(id), '实例启动命令已提交')} onStop={(id) => action(() => api.stop(id), '实例停止命令已提交')} onSelect={setSelectedId} onCatalog={() => setPage('catalog')} />}
-          {page === 'catalog' && <Catalog versions={data.versions} onInstall={(id) => action(() => api.install(id), '下载任务已开始')} onCreate={openCreate} onUninstall={(id) => action(() => api.uninstallRuntime(id), '共享运行时已卸载')} />}
-          {page === 'downloads' && <Downloads tasks={data.downloads} onCancel={(id) => action(() => api.cancelDownload(id), '下载已取消')} onPause={(id) => action(() => api.pauseDownload(id), '下载已暂停，可稍后继续')} onResume={(id) => action(() => api.resumeDownload(id), '已从断点继续下载')} />}
-          {page === 'settings' && <Settings settings={data.settings} onImport={() => setImportOpen(true)} onSave={async (settings: AppSettings) => action(() => api.saveSettings(settings), '设置已保存')} />}
-        </motion.div>
-      </AnimatePresence>}</div>
-      <footer className="statusbar"><div><span className="online-dot" /><span>本地引擎已连接</span><i /> <span>{running} 个服务运行中</span></div><div><span>127.0.0.1</span><i /><span>{isDesktop ? 'TAURI / WINDOWS' : 'UI PREVIEW'}</span><Command size={12} /></div></footer>
-    </main>
-    <CreateDialog open={createOpen} versions={data.versions} instances={data.instances} initialVersion={initialVersion} onOpen={setCreateOpen} onCreate={async (input) => { await api.create(input); await refresh(); setToast({ text: `实例“${input.name}”已创建` }); }} />
-    <InstanceDetail instance={selected} onClose={() => setSelectedId(undefined)} onStart={(id) => action(() => api.start(id), '实例启动命令已提交')} onStop={(id) => action(() => api.stop(id), '实例停止命令已提交')} onDelete={(id) => action(() => api.remove(id), '实例已删除')} onPort={async (id, port) => { await api.changePort(id, port); await refresh(); }} onPassword={async (id, oldPassword, newPassword) => { await api.changePassword(id, oldPassword, newPassword); }} onExport={async (id) => { try { const exported = await api.exportInstance(id); if (exported) setToast({ text: '备份已导出，可迁移到其他 Windows 电脑' }); return exported; } catch (e) { setToast({ text: String(e), error: true }); return false; } }} />
-    <ImportDialog open={importOpen} onOpen={setImportOpen} versions={data.versions} instances={data.instances} onImport={async (input) => { await api.importInstance(input); await refresh(); setToast({ text: `备份已恢复为“${input.name}”，请启动实例验证` }); }} />    <AnimatePresence>{toast && <motion.div className={`toast ${toast.error ? 'error' : ''}`} initial={{ opacity: 0, y: 12, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}>{toast.error ? <WarningCircle size={19} /> : <CheckCircle size={19} />}<span>{toast.text}</span></motion.div>}</AnimatePresence>
-  </div>;
+  const [detail, setDetail] = useState<{ id: string; tab?: InstanceTab }>();
+  const [toast, setToast] = useState<ToastMessage>();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
+
+  const notify = useCallback((text: string, error = false) => setToast({ text, error }), []);
+
+  const refresh = useCallback(async () => {
+    try {
+      setData(await api.dashboard());
+      setConnected(true);
+    } catch {
+      setConnected(false);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    return onDashboardChanged(refresh);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(undefined), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const onScroll = () => {
+      const max = element.scrollHeight - element.clientHeight;
+      setScrollProgress(max > 8 ? Math.min(1, element.scrollTop / max) : 0);
+    };
+    element.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => element.removeEventListener('scroll', onScroll);
+  }, [loading]);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+    setScrollProgress(0);
+  }, [page]);
+
+  useEffect(() => {
+    function handler(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (key === 'n') {
+        event.preventDefault();
+        openCreate();
+      } else if (key === 'k') {
+        event.preventDefault();
+        setPaletteOpen(true);
+      }
+    }
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  function openCreate(versionId?: string) {
+    setInitialVersion(versionId);
+    setCreateOpen(true);
+  }
+
+  async function startInstance(id: string) {
+    await api.start(id);
+    await refresh();
+  }
+
+  async function stopInstance(id: string) {
+    await api.stop(id);
+    await refresh();
+  }
+
+  async function deleteInstance(id: string) {
+    await api.remove(id);
+    await refresh();
+  }
+
+  async function stopAllInstances() {
+    await api.stopAll();
+    await refresh();
+  }
+
+  async function startAllInstances() {
+    const ids = data.instances.filter((instance) => instance.status !== 'running').map((instance) => instance.id);
+    if (ids.length === 0) {
+      notify('所有实例都已在运行');
+      return;
+    }
+    const results = await Promise.allSettled(ids.map((id) => api.start(id)));
+    await refresh();
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    notify(failed === 0 ? `${ids.length} 个实例已启动` : `${ids.length - failed} 个实例已启动，${failed} 个失败`, failed > 0);
+  }
+
+  async function act(callback: () => Promise<unknown>, message: string) {
+    try {
+      await callback();
+      await refresh();
+      notify(message);
+      return true;
+    } catch (error) {
+      notify(String(error), true);
+      return false;
+    }
+  }
+
+  const running = data.instances.filter((instance) => instance.status === 'running').length;
+  const activeDownloads = data.downloads.filter((task) =>
+    ['queued', 'downloading', 'verifying', 'paused'].includes(task.status),
+  ).length;
+  const selected = data.instances.find((instance) => instance.id === detail?.id);
+
+  return (
+    <MotionConfig reducedMotion={data.settings.reducedEffects ? 'always' : 'user'}>
+    <div className={`app-shell ${data.settings.reducedEffects ? 'reduced-effects' : ''}`}>
+      <Sidebar
+        page={page}
+        onPage={setPage}
+        onCreate={() => openCreate()}
+        running={running}
+        activeDownloads={activeDownloads}
+      />
+
+      <main className="main-shell">
+        <header className="topbar">
+          <div className="breadcrumb">
+            <span>本地工作区</span>
+            <i>/</i>
+            <strong>{TITLES[page]}</strong>
+          </div>
+          <div className="topbar-actions">
+            <button className="search-input search-trigger" onClick={() => setPaletteOpen(true)} aria-label="打开命令面板">
+              <MagnifyingGlass size={15} weight="light" />
+              <span style={{ flex: 1, textAlign: 'left', fontSize: 12 }}>快速查找</span>
+              <span className="kbd">Ctrl K</span>
+            </button>
+            <NotificationCenter
+              instances={data.instances}
+              downloads={data.downloads}
+              onOpenInstance={(id, tab) => setDetail({ id, tab })}
+              onRetryDownload={(id) => {
+                act(() => api.resumeDownload(id), '已从断点继续下载');
+              }}
+              onOpenDownloads={() => setPage('downloads')}
+            />
+            <Magnetic>
+              <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => openCreate()}>
+                新建实例
+              </Button>
+            </Magnetic>
+          </div>
+        </header>
+
+        <div className="scroll-progress" aria-hidden="true">
+          <i style={{ transform: `scaleX(${scrollProgress})`, opacity: scrollProgress > 0.01 ? 1 : 0 }} />
+        </div>
+
+        <div className="page-scroll" ref={scrollRef}>
+          {loading ? (
+            <div className="loading-state">
+              <span className="spinner" />
+              <p>正在连接本地引擎…</p>
+            </div>
+          ) : (
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={page}
+                initial={{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }}
+                animate={{ opacity: 1, clipPath: 'inset(0 0% 0 0)' }}
+                exit={{ opacity: 0, clipPath: 'inset(0 0 0 100%)' }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {page === 'overview' ? (
+                  <Dashboard
+                    instances={data.instances}
+                    dataRoot={data.settings.dataRoot}
+                    dataRootBytes={data.dataRootBytes}
+                    onCreate={() => openCreate()}
+                    onStop={(id) => { stopInstance(id).catch((error) => notify(String(error), true)); }}
+                    onSelect={(id) => setDetail({ id })}
+                    onCatalog={() => setPage('catalog')}
+                    onOpenInstances={() => setPage('instances')}
+                  />
+                ) : null}
+                {page === 'instances' ? (
+                  <Instances
+                    instances={data.instances}
+                    onSelect={(id) => setDetail({ id })}
+                    onCreate={() => openCreate()}
+                    onStart={startInstance}
+                    onStop={stopInstance}
+                    onDelete={deleteInstance}
+                    onStartAll={() => { startAllInstances().catch((error) => notify(String(error), true)); }}
+                    onStopAll={stopAllInstances}
+                    onToast={notify}
+                  />
+                ) : null}
+                {page === 'catalog' ? (
+                  <Catalog
+                    versions={data.versions}
+                    onInstall={(id) => { act(() => api.install(id), '下载任务已开始'); }}
+                    onCreate={(id) => openCreate(id)}
+                    onUninstall={(id) => { act(() => api.uninstallRuntime(id), '共享运行时已卸载'); }}
+                  />
+                ) : null}
+                {page === 'downloads' ? (
+                  <Downloads
+                    tasks={data.downloads}
+                    onCancel={(id) => { act(() => api.cancelDownload(id), '下载已取消'); }}
+                    onPause={(id) => { act(() => api.pauseDownload(id), '下载已暂停'); }}
+                    onResume={(id) => { act(() => api.resumeDownload(id), '已从断点继续下载'); }}
+                  />
+                ) : null}
+                {page === 'settings' ? (
+                  <Settings
+                    settings={data.settings}
+                    onImport={() => setImportOpen(true)}
+                    onSave={async (settings: AppSettings) => {
+                      try {
+                        await api.saveSettings(settings);
+                        await refresh();
+                        notify('设置已保存');
+                        return true;
+                      } catch (error) {
+                        notify(String(error), true);
+                        return false;
+                      }
+                    }}
+                  />
+                ) : null}
+              </motion.div>
+            </AnimatePresence>
+          )}
+        </div>
+
+        <footer className="statusbar">
+          <div className="status-group">
+            <span className={`dot ${connected ? '' : 'off'}`} />
+            <span>{connected ? '本地引擎已连接' : '本地引擎连接中断'}</span>
+            <span className="status-sep" />
+            <span>{running} 个服务运行中</span>
+            <span className="status-sep" />
+            <span title={data.settings.dataRoot}>{data.settings.dataRoot || '—'}</span>
+          </div>
+          <div className="status-group">
+            <span>127.0.0.1</span>
+            <span className="status-sep" />
+            <span>{isDesktop ? 'TAURI / WINDOWS' : 'UI PREVIEW'}</span>
+          </div>
+        </footer>
+      </main>
+
+      <CreateDialog
+        open={createOpen}
+        versions={data.versions}
+        instances={data.instances}
+        initialVersion={initialVersion}
+        onOpen={setCreateOpen}
+        onCreate={async (input) => {
+          await api.create(input);
+          await refresh();
+          notify(`实例「${input.name}」已创建`);
+        }}
+      />
+
+      <InstanceDetail
+        instance={selected}
+        initialTab={detail?.tab}
+        onClose={() => setDetail(undefined)}
+        onStart={(id) => { startInstance(id).catch((error) => notify(String(error), true)); }}
+        onStop={(id) => { stopInstance(id).catch((error) => notify(String(error), true)); }}
+        onDelete={async (id) => {
+          try {
+            await api.remove(id);
+            await refresh();
+            setDetail(undefined);
+            notify('实例已删除');
+          } catch (error) {
+            notify(String(error), true);
+          }
+        }}
+        onPort={async (id, port) => {
+          await api.changePort(id, port);
+          await refresh();
+        }}
+        onPassword={async (id, oldPassword, newPassword) => {
+          await api.changePassword(id, oldPassword, newPassword);
+        }}
+        onExport={async (id) => {
+          try {
+            const exported = await api.exportInstance(id);
+            if (exported) notify('备份已导出，可迁移到其他 Windows 电脑');
+            return exported;
+          } catch (error) {
+            notify(String(error), true);
+            return false;
+          }
+        }}
+      />
+
+      <ImportDialog
+        open={importOpen}
+        onOpen={setImportOpen}
+        versions={data.versions}
+        instances={data.instances}
+        onImport={async (input) => {
+          await api.importInstance(input);
+          await refresh();
+          notify(`备份已恢复为「${input.name}」，请启动实例验证`);
+        }}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        instances={data.instances}
+        onOpenInstance={(id) => setDetail({ id })}
+        onNavigate={setPage}
+        onCreate={() => openCreate()}
+        onStopAll={() => { stopAllInstances().catch((error) => notify(String(error), true)); }}
+        onImport={() => setImportOpen(true)}
+      />
+
+      <ToastLayer toast={toast} />
+    </div>
+    </MotionConfig>
+  );
 }

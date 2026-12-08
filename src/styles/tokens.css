@@ -1,0 +1,33 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0c0e;
+  --surface: #111315;
+  --surface-2: #16191c;
+  --surface-3: #1c2024;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #e7e9ec;
+  --text-2: #a6adb5;
+  --text-3: #6f777f;
+  --accent: #4fd1b0;
+  --accent-strong: #7ee0c6;
+  --accent-fg: #062019;
+  --accent-soft: rgba(79, 209, 176, 0.12);
+  --success: #4ade80;
+  --warning: #f0b46a;
+  --danger: #f2777a;
+  --danger-soft: rgba(242, 119, 122, 0.12);
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, monospace;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(0, 0, 0, 0.24);
+  --shadow-2: 0 24px 80px rgba(0, 0, 0, 0.55);
+  --sidebar-w: 228px;
+  --topbar-h: 56px;
+  --statusbar-h: 26px;
+}
